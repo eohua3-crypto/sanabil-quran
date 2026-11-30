@@ -1,0 +1,20 @@
+name: Check audio sources
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in \
+            https://server7.mp3quran.net/basit/001.mp3 \
+            https://server7.mp3quran.net/basit/002.mp3 \
+            https://server10.mp3quran.net/minsh/001.mp3 \
+            https://server10.mp3quran.net/minsh/002.mp3 \
+            https://server8.mp3quran.net/abdulbasit/001.mp3 \
+            https://download.quranicaudio.com/quran/abdul_basit_murattal/001.mp3 \
+            https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee/001.mp3 \
+            https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3 \
+            https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3 ; do
+            echo "RESULT $(curl -s -o /dev/null -L -w '%{http_code} %{size_download}B %{content_type}' --range 0-1000 --max-time 30 $u) $u"
+          done
