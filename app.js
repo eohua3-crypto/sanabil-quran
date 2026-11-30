@@ -1,0 +1,1511 @@
+import { createCourseViews, practiceProgress, resolveDrill } from './course-view.js';
+import { quranWords } from './quran-words.js';
+import { hardWordCategories } from './hard-words.js';
+import { letters, lessons, questions, references, surahs, vowels } from './content.js';
+import { letterKeys, letterTraits, places, articulationFamilies, traitPairs, traits, rules, ruleSections, rulePaths, moreSurahs, extraQuestions } from './curriculum.js';
+import { letterAudio, verseAudio, chapterAudio } from './audio-index.js';
+import { bookName, bookAuthor, bookPublisher, bookSections, bookLessons } from './book.js';
+
+surahs[0].number = 1;
+surahs[1].number = 112;
+const basmala = surahs[0].verses[0];
+surahs.push(...moreSurahs.map(([number, title, id, verses]) => ({ number, title, id, reader: 'أحمد الدبّاغ', countBasmala: false, verses: [basmala, ...verses] })));
+
+const icons = {
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  screen: '<rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/>',
+  sound: '<path d="M3 9v6h4l5 4V5L7 9H3zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
+  book: '<path d="M12 7v14M3 19V5a8 8 0 0 1 9 2 8 8 0 0 1 9-2v14a8 8 0 0 0-9 2 8 8 0 0 0-9-2Z"/>',
+  home: '<path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/>',
+  feather: '<path d="M20.3 3.7a5 5 0 0 0-7 0L5 12v7h7l8.3-8.3a5 5 0 0 0 0-7ZM3 21 16 8M9 15h7"/>',
+  sparkles: '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2ZM5 2v5M2.5 4.5h5M19 16v6m-3-3h6"/>',
+  headphones: '<path d="M3 14v-2a9 9 0 0 1 18 0v2M3 14a2 2 0 0 1 2-2h2v8H5a2 2 0 0 1-2-2zm18 0a2 2 0 0 0-2-2h-2v8h2a2 2 0 0 0 2-2z"/>',
+  puzzle: '<path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z"/>',
+  library: '<path d="M4 4h4v16H4zm6 0h4v16h-4zm6 1 3-1 4 15-4 1z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  star: '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>',
+  play: '<path d="m8 5 12 7-12 7z"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>',
+};
+
+const icon = (name) => name === 'letter'
+  ? '<span aria-hidden="true">أ</span>'
+  : `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
+const number = (value) => new Intl.NumberFormat('ar-IQ-u-nu-arab').format(value);
+const $ = (selector, root = document) => root.querySelector(selector);
+const main = $('#content');
+const titles = Object.fromEntries(lessons.map(({ id, title }) => [id, title]));
+Object.assign(titles, { home: 'الرئيسية', quiz: 'الاختبارات', sources: 'المراجع', guide: 'المنهج والدروس', lesson: 'درس من المختصر المفيد', levels: 'مسارات التعلّم', drill: 'التدريب الصوتي', classroom: 'وضع الصف', hard: 'كلمات صعبة النطق' });
+const progressKey = 'sanabil-quran-progress-v1';
+const completed = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(progressKey) || '[]');
+  if (Array.isArray(saved)) {
+    lessons.forEach(({ id }) => { if (saved.includes(id)) completed.add(id); });
+  }
+} catch { /* Progress remains available during this visit. */ }
+
+const sourceLink = (url, text) => `<a class="text-link" target="_blank" rel="noopener noreferrer" href="${url}">${text}</a>`;
+const heading = (title, description) => `<div class="page-heading"><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div>`;
+const chips = (items, label, extras = '') => `<div class="tabs ${extras}" role="group" aria-label="${label}">${items.map((item, index) => `<button type="button" class="chip" data-choice="${index}" aria-pressed="false">${item}</button>`).join('')}</div>`;
+const tile = (lesson) => `<span class="tile-icon ${lesson.color}">${icon(lesson.icon)}</span>`;
+let dispose = () => {};
+
+// --- Global Upgrade: Theme, Streak, Celebration & Bilingual UI ---
+const themeKey = 'sanabil-theme';
+const langKey = 'sanabil-lang';
+const streakKey = 'sanabil-streak-v1';
+let currentLang = 'ar';
+try { currentLang = localStorage.getItem(langKey) === 'en' ? 'en' : 'ar'; } catch {}
+
+const i18n = {
+  ar: {
+    skip: 'تخطَّ إلى المحتوى', brandTitle: 'سنابل القرآن', brandSub: 'تعلّم التلاوة للأطفال',
+    navHome: 'الرئيسية', navGuide: 'المنهج والدروس', navLearnLabel: 'التعلّم',
+    navLevels: 'مسارات التعلّم', navLetters: 'مخارج الحروف', navTraits: 'صفات الحروف',
+    navVowels: 'الحركات والضبط', navTajweed: 'أحكام التلاوة', navPracticeLabel: 'التطبيق',
+    navSurahs: 'تلاوة السور', navQuiz: 'الاختبارات', navHard: 'كلمات صعبة النطق', navClassroom: 'وضع الصف',
+    navSources: 'المصادر', institute: 'معهد القرآن الكريم طوز خورماتو',
+    myProgress: 'تقدّمي', mHome: 'الرئيسية', mGuide: 'الدروس', mSurahs: 'التلاوة',
+    mQuiz: 'الاختبارات', mSources: 'المراجع', progressTitle: 'تقدّمي في الدروس',
+    heroTitle: 'رحلتك مع <em>القرآن الكريم</em>',
+    heroDesc: 'استمع إلى نطق الحروف مع الحركات. تعلّم صفاتها وأحكام التلاوة، ثم تدرّب على قراءة الآيات بصوتك.',
+    heroStart: 'ابدأ التعلّم', heroContinue: 'تابع رحلتك', heroCurriculum: 'استعرض المنهج',
+    nextLesson: 'الدرس التالي · ', listenCompare: 'استمع، قارن، طبّق',
+    openLevels: 'افتح مسارات التعلّم', classroomBtn: 'وضع الصف',
+    learningPath: 'مسار التعلّم', allLessons: 'جميع الدروس',
+    quickQuiz: 'اختبار قصير', quickQuizDesc: 'اختر موضوعًا وراجع ما تعلّمت.', startQuiz: 'ابدأ الاختبار',
+    offlineTitle: 'تعلّم دون إنترنت', offlineDesc: 'احفظ الدروس والصوت على هذا الجهاز.', saveOffline: 'احفظ الدروس على الجهاز',
+    lStarter: 'المبتدئ', lStarterDesc: 'الحروف والحركات',
+    lPractice: 'المتوسّط', lPracticeDesc: 'أحكام التلاوة والوقف',
+    lAdvanced: 'المتقدّم', lAdvancedDesc: 'مواضع خاصة من رواية حفص',
+    pBasics: 'أساسيات النطق', pTajweed: 'التجويد', pApply: 'التلاوة والتطبيق', pBook: 'دروس المختصر المفيد',
+  },
+  en: {
+    skip: 'Skip to content', brandTitle: 'Sanabil Al-Quran', brandSub: 'Quran Recitation for Kids',
+    navHome: 'Home', navGuide: 'Curriculum & Lessons', navLearnLabel: 'Learn',
+    navLevels: 'Learning Paths', navLetters: 'Articulation Points', navTraits: 'Letter Traits',
+    navVowels: 'Vowels & Marks', navTajweed: 'Tajweed Rules', navPracticeLabel: 'Practice',
+    navSurahs: 'Surah Recitation', navQuiz: 'Quizzes', navHard: 'Tricky Words', navClassroom: 'Classroom Mode',
+    navSources: 'Sources', institute: 'Holy Quran Institute · Tuz Khurmatu',
+    myProgress: 'Progress', mHome: 'Home', mGuide: 'Lessons', mSurahs: 'Recite',
+    mQuiz: 'Quiz', mSources: 'Sources', progressTitle: 'My Learning Progress',
+    heroTitle: 'Your Journey with <em>The Holy Quran</em>',
+    heroDesc: 'Listen to Arabic letters with vowels, master articulation points and Tajweed rules, and practice reciting verses aloud.',
+    heroStart: 'Start Learning', heroContinue: 'Continue Journey', heroCurriculum: 'Browse Curriculum',
+    nextLesson: 'Next lesson · ', listenCompare: 'Listen, Compare, Practice',
+    openLevels: 'Open Learning Paths', classroomBtn: 'Classroom Mode',
+    learningPath: 'Learning Path', allLessons: 'All Lessons',
+    quickQuiz: 'Quick Quiz', quickQuizDesc: 'Pick a topic and review what you learned.', startQuiz: 'Start Quiz',
+    offlineTitle: 'Learn Offline', offlineDesc: 'Save lessons and audio to this device.', saveOffline: 'Save Lessons Offline',
+    lStarter: 'Beginner', lStarterDesc: 'Letters & Vowels',
+    lPractice: 'Intermediate', lPracticeDesc: 'Tajweed & Stopping Rules',
+    lAdvanced: 'Advanced', lAdvancedDesc: 'Hafs Recitation Details',
+    pBasics: 'Pronunciation Basics', pTajweed: 'Tajweed', pApply: 'Recitation & Practice', pBook: 'Al-Mukhtasar Lessons',
+  }
+};
+const t = (key) => (i18n[currentLang] && i18n[currentLang][key]) || i18n.ar[key] || key;
+
+function updateStreak() {
+  const today = new Date().toISOString().slice(0, 10);
+  let data = { count: 1, lastDay: today };
+  try {
+    const raw = JSON.parse(localStorage.getItem(streakKey) || 'null');
+    if (raw && raw.lastDay) {
+      if (raw.lastDay === today) data = raw;
+      else {
+        const diff = (new Date(today) - new Date(raw.lastDay)) / 86400000;
+        data = { count: diff <= 1.5 ? (raw.count || 1) + 1 : 1, lastDay: today };
+      }
+    }
+    localStorage.setItem(streakKey, JSON.stringify(data));
+  } catch {}
+  const el = $('#streak-count');
+  if (el) el.textContent = currentLang === 'en' ? String(data.count) : number(data.count);
+}
+
+function celebrate() {
+  const layer = $('#confetti-layer');
+  if (layer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const colors = ['#7c52d3', '#f6c453', '#2ab37a', '#ec4899', '#38bdf8'];
+    for (let i = 0; i < 24; i++) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.setProperty('--dur', `${1.0 + Math.random() * 0.8}s`);
+      piece.style.animationDelay = `${Math.random() * 0.22}s`;
+      layer.appendChild(piece);
+      setTimeout(() => piece.remove(), 2100);
+    }
+  }
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    [[523.25, 0, 0.14], [659.25, 0.11, 0.22]].forEach(([freq, start, dur]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur);
+    });
+  } catch {}
+}
+
+function applyLanguage(lang) {
+  currentLang = lang === 'en' ? 'en' : 'ar';
+  try { localStorage.setItem(langKey, currentLang); } catch {}
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = currentLang === 'en' ? 'ltr' : 'rtl';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    if (i18n[currentLang][key]) el.textContent = i18n[currentLang][key];
+  });
+  const langBtn = $('#lang-toggle');
+  if (langBtn) langBtn.textContent = currentLang === 'en' ? 'عربي' : 'EN';
+  updateProgress();
+  updateStreak();
+}
+
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  try { localStorage.setItem(themeKey, isDark ? 'dark' : 'light'); } catch {}
+  const btn = $('#theme-toggle');
+  if (btn) btn.innerHTML = icon(isDark ? 'sun' : 'moon');
+}
+
+function updateProgress() {
+  $('#progress-number').textContent = `${number(completed.size)} من ${number(lessons.length)}`;
+  const [done, total] = practiceProgress();
+  $('#progress-detail').innerHTML = `<p>أكملت ${number(done)} من ${number(total)} تدريبات الاستماع والتطبيق.</p><p>أكملت ${number(completed.size)} من ${number(lessons.length)} دروس. يُحفَظ تقدّمك في هذا المتصفح.</p><ul>${
+    lessons.map(({ id, title }) => `<li><span>${title}</span><strong class="${completed.has(id) ? 'good' : 'muted'}">${completed.has(id) ? 'مكتمل' : 'لم يكتمل'}</strong></li>`).join('')
+  }</ul>`;
+}
+
+function completion(id) {
+  return `<div class="bottom-actions"><button id="complete-lesson" type="button" class="btn ${completed.has(id) ? 'secondary' : 'primary'}" ${completed.has(id) ? 'disabled' : ''}>${icon('check')} ${completed.has(id) ? 'أكملتُ الدرس' : 'أكملتُ التدريب'}</button><a class="text-link" href="#sources">مصادر الدروس</a><span class="good" id="completion-message" role="status"></span></div>`;
+}
+
+function bindCompletion(id) {
+  $('#complete-lesson')?.addEventListener('click', (event) => {
+    completed.add(id);
+    try { localStorage.setItem(progressKey, JSON.stringify([...completed])); } catch { /* The current visit still tracks progress. */ }
+    event.currentTarget.disabled = true;
+    event.currentTarget.classList.replace('primary', 'secondary');
+    event.currentTarget.innerHTML = `${icon('check')} أكملتُ الدرس`;
+    $('#completion-message').textContent = 'أحسنت! أُضيف الدرس إلى تقدّمك.';
+    updateProgress();
+  });
+}
+
+function home() {
+  const next = lessons.find(({ id }) => !completed.has(id))?.id ?? 'quiz';
+  const nextLesson = lessons.find(({ id }) => id === next);
+  return `
+    <section class="hero" aria-labelledby="welcome">
+      <div class="hero-copy">
+        <h1 id="welcome">${t('heroTitle')}</h1>
+        <p>${t('heroDesc')}</p>
+        <div class="actions">
+          <a class="btn primary" href="#${next}">${icon('play')} ${completed.size ? t('heroContinue') : t('heroStart')}</a>
+          <a class="btn secondary" href="#guide">${icon('library')} ${t('heroCurriculum')}</a>
+        </div>
+        ${nextLesson ? `<p class="hero-next">${t('nextLesson')}<strong>${nextLesson.title}</strong></p>` : ''}
+      </div>
+      <div class="hero-visual"><img src="hero.webp" width="1050" height="700" alt="رسم لمصحف مفتوح على رحل خشبي"></div>
+    </section>
+    <section aria-labelledby="course-title" class="course-entry">
+      <div class="section-heading"><h2 id="course-title">${t('listenCompare')}</h2></div>
+      <div class="path-grid">
+        ${[['starter',t('lStarter'),t('lStarterDesc'),'feather','lilac'],['practice',t('lPractice'),t('lPracticeDesc'),'sound','mint'],['advanced',t('lAdvanced'),t('lAdvancedDesc'),'book','amber']].map(([id,title,description,graphic,color]) => `
+          <a class="path-card course-entry-card ${color}-tint" href="#levels:${id}">${tile({ color, icon: graphic })}<h3>${title}</h3><p>${description}</p></a>`).join('')}
+      </div>
+      <div class="actions"><a class="btn primary" href="#levels">${t('openLevels')}</a><a class="btn secondary" href="#classroom">${icon('screen')} ${t('classroomBtn')}</a></div>
+    </section>
+    <section aria-labelledby="lessons-title">
+      <div class="section-heading"><h2 id="lessons-title">${t('learningPath')}</h2><a class="text-link" href="#guide">${t('allLessons')}</a></div>
+      <div class="path-grid">
+        ${[
+          [t('pBasics'), 'lilac', 'feather', ['letters','vowels','traits']],
+          [t('pTajweed'), 'mint', 'sparkles', ['tajweed','guide']],
+          [t('pApply'), 'amber', 'headphones', ['surahs','quiz']],
+        ].map(([label, color, graphic, links]) => `
+          <section class="path-card">
+            ${tile({ color, icon: graphic })}<h3>${label}</h3>
+            <div class="path-links">${links.map(id => `<a href="#${id}"><span>${id === 'guide' ? t('pBook') : titles[id]}</span>${completed.has(id) ? icon('check') : ''}</a>`).join('')}</div>
+          </section>`).join('')}
+      </div>
+    </section>
+    <section class="quiz-strip" aria-labelledby="hard-strip-title">
+      ${tile({ icon: 'mic', color: 'pink' })}
+      <div><h3 id="hard-strip-title">${currentLang === 'en' ? 'Tricky Quranic Words (7 Categories)' : 'كلمات صعبة النطق (٧ أبواب)'}</h3><p>${currentLang === 'en' ? 'Listen to single-word pronunciation and test your voice.' : 'اسمع نطق الكلمة المفردة فقط وتدرّب على لفظها بصوتك.'}</p></div>
+      <a class="btn primary" href="#hard">${currentLang === 'en' ? 'Explore Words' : 'استعرض المواضع'}</a>
+    </section>
+    <section class="quiz-strip" aria-labelledby="quiz-strip-title">
+      ${tile({ icon: 'puzzle', color: 'lilac' })}
+      <div><h3 id="quiz-strip-title">${t('quickQuiz')}</h3><p>${t('quickQuizDesc')}</p></div>
+      <a class="btn secondary" href="#quiz">${t('startQuiz')}</a>
+    </section>
+    <section class="quiz-strip" aria-labelledby="offline-title">
+      ${tile({ icon: 'download', color: 'mint' })}
+      <div><h3 id="offline-title">${t('offlineTitle')}</h3><p>${t('offlineDesc')}</p><p id="offline-status" role="status"></p></div>
+      <button class="btn secondary" id="save-offline">${t('saveOffline')}</button>
+    </section>`;
+}
+
+function bindChoices(callback, initial = 0) {
+  const buttons = [...main.querySelectorAll('[data-choice]')];
+  const select = (index) => {
+    stopSample();
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.choice) === index)));
+    callback(index);
+  };
+  buttons.forEach(button => button.addEventListener('click', () => select(Number(button.dataset.choice))));
+  select(initial);
+}
+
+let samplePlayer;
+let sampleButton;
+
+function stopSample() {
+  if (samplePlayer) samplePlayer.pause();
+  if (sampleButton) {
+    sampleButton.setAttribute('aria-pressed', 'false');
+    delete sampleButton.dataset.playing;
+  }
+  samplePlayer = undefined;
+  sampleButton = undefined;
+}
+
+const sample = (paths, label, primary = false, accessibleLabel = '') => {
+  const files = (Array.isArray(paths) ? paths : [paths]).filter(Boolean);
+  return files.length ? `<button type="button" class="btn ${primary ? 'primary' : 'secondary'} sample-button" data-sample="${files.join('|')}" aria-pressed="false" ${accessibleLabel ? `aria-label="${accessibleLabel}"` : ''}>${icon('sound')} ${label}</button>` : '';
+};
+const ayahSample = (ref, label = 'اسمع الشاهد من الآية') => sample(verseAudio[ref], label);
+const audioOptions = () => `<div class="audio-tools">
+  <label>سرعة الأمثلة <select id="sample-speed" class="chip"><option value="1">عادية</option><option value="0.8">بطيئة</option></select></label>
+  <label class="repeat"><input type="checkbox" id="sample-repeat"> كرّر المثال</label>
+  <span class="playback-status" id="sample-status" role="status"></span>
+</div>`;
+const practice = (destination, name = 'راجع في الاختبار') => `<a class="btn secondary" href="#quiz:${destination}">${name}</a>`;
+const audioCredit = '<p class="muted audio-credit">الشواهد القرآنية بصوت القارئ كريم منصوري.</p>';
+
+main.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-sample]');
+  if (!button) return;
+  const wasPlaying = sampleButton === button;
+  stopSample();
+  if (wasPlaying) return;
+  $('#recitation')?.pause();
+  $('#recording')?.pause();
+  const files = button.dataset.sample.split('|');
+  const status = button.closest('.word-example')?.querySelector('.word-playback-status') ?? $('#sample-status');
+  document.querySelectorAll('.word-playback-status').forEach(message => { message.textContent = ''; });
+  if (status) status.textContent = '';
+  sampleButton = button;
+  button.setAttribute('aria-pressed', 'true');
+  const player = new Audio();
+  samplePlayer = player;
+  let current = 0;
+  let clipEnd;
+  const failed = () => {
+    if (samplePlayer !== player) return;
+    if (status) status.textContent = 'تعذّر تشغيل الصوت. تحقّق من اتصالك ثم جرّب مرة أخرى.';
+    stopSample();
+  };
+  const play = () => {
+    clipEnd = Number(/#t=[\d.]+,([\d.]+)$/.exec(files[current])?.[1]);
+    player.src = files[current];
+    player.playbackRate = Number($('#sample-speed')?.value || 1);
+    player.play().catch(failed);
+  };
+  const advance = () => {
+    if (samplePlayer !== player) return;
+    clipEnd = undefined;
+    current += 1;
+    if (current === files.length && $('#sample-repeat')?.checked) current = 0;
+    if (current < files.length) play();
+    else stopSample();
+  };
+  const checkClipBoundary = () => {
+    if (clipEnd && player.currentTime >= clipEnd - 0.015) advance();
+  };
+  player.addEventListener('ended', advance);
+  player.addEventListener('pause', checkClipBoundary);
+  player.addEventListener('timeupdate', checkClipBoundary);
+  player.addEventListener('playing', () => { if (samplePlayer === player) button.dataset.playing = 'true'; });
+  player.addEventListener('error', failed);
+  play();
+});
+
+main.addEventListener('change', (event) => {
+  if (event.target.id === 'sample-speed' && samplePlayer) samplePlayer.playbackRate = Number(event.target.value);
+});
+
+const wordPositions = [['first', 'أول الكلمة'], ['middle', 'وسط الكلمة'], ['last', 'آخر الكلمة']];
+const wordMarks = [
+  ['fatha', 'فتحة', '◌َ'], ['damma', 'ضمة', '◌ُ'], ['kasra', 'كسرة', '◌ِ'],
+  ['sukun', 'سكون', '◌ْ'], ['shadda', 'شدّة', '◌ّ'], ['fathatan', 'تنوين فتح', '◌ً'],
+  ['dammatan', 'تنوين ضم', '◌ٌ'], ['kasratan', 'تنوين كسر', '◌ٍ'],
+  ['madd', 'مدّ', ''], ['leen', 'لين', ''],
+];
+const wordAudioBase = 'https://audio.qurancdn.com/wbw/';
+const wordCredit = '<p class="word-credit">صوت الكلمات من <a class="text-link" href="https://quran.foundation/" target="_blank" rel="noopener noreferrer">مؤسسة القرآن (Quran Foundation)</a> · يحتاج تشغيلها إلى اتصال بالإنترنت.</p>';
+const letterGlyph = glyph => glyph.replace('ـ','');
+
+function formattedWord([before, target, after]) {
+  return `<span class="quran-practice-word" aria-label="${before + target + after}">${before}<mark>${target}</mark>${after}</span>`;
+}
+
+function wordAudio([, , , , surah, verse, index]) {
+  const path = [surah, verse, index].map(value => String(value).padStart(3, '0')).join('_');
+  return `${wordAudioBase}${path}.mp3`;
+}
+
+function renderWordPractice(root, glyph, defaultMark, defaultPosition) {
+  stopSample();
+  const data = quranWords[letterGlyph(glyph)];
+  if (!data) {
+    root.innerHTML = '';
+    return;
+  }
+
+  const suggestedPosition = wordPositions.find(([id]) => data[id]?.[defaultMark])?.[0];
+  let position = (data[defaultPosition] ? defaultPosition : suggestedPosition) ?? Object.keys(data)[0];
+  let mark = data[position][defaultMark] ? defaultMark : Object.keys(data[position])[0];
+
+  const renderExamples = () => {
+    const options = data[position];
+    for (const button of root.querySelectorAll('[data-word-pos]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.wordPos === position));
+    }
+    for (const button of root.querySelectorAll('[data-word-mark]')) {
+      const key = button.dataset.wordMark;
+      button.hidden = !options[key];
+      button.setAttribute('aria-pressed', String(key === mark));
+    }
+    $('.word-result', root).innerHTML = options[mark].map(item => {
+      const [before, target, after, surah, , verse] = item;
+      return `<article class="word-example">
+        ${formattedWord(item)}
+        <p class="word-reference">سورة ${surah} · آية ${number(verse)}</p>
+        ${sample(wordAudio(item), '<span class="listen-label">اسمع الكلمة</span><span class="pause-label">أوقف الصوت</span>', true, `اسمع الكلمة ${before + target + after}`)}
+        <p class="word-playback-status" role="status"></p>
+      </article>`;
+    }).join('');
+    $('.word-stop-note', root).hidden = position !== 'last';
+  };
+  root.innerHTML = `<div class="word-practice-heading"><span class="tile-icon lilac">${icon('sound')}</span><div><h2>تدريب على الحرف في كلمة قرآنية</h2><p>اختر موضع الحرف وتشكيله، ثم استمع وردّد.</p></div></div>
+    <fieldset class="word-filter"><legend>موضع الحرف</legend><div class="word-position-options">
+      ${wordPositions.filter(([id]) => data[id]).map(([id, label]) => `<button type="button" class="chip" data-word-pos="${id}" aria-pressed="false">${label}</button>`).join('')}
+    </div></fieldset>
+    <fieldset class="word-filter"><legend>التشكيل</legend><div class="word-mark-options">
+      ${wordMarks.map(([id, label, sign]) => `<button type="button" class="chip" data-word-mark="${id}" aria-pressed="false"><span aria-hidden="true">${sign}</span> ${label}</button>`).join('')}
+    </div></fieldset>
+    <div class="word-result" aria-live="polite"></div>
+    <p class="word-stop-note muted" hidden>تشكيل الحرف هنا كما في المصحف. قد يتغيّر صوت آخر الكلمة عند الوقف.</p>
+    ${wordCredit}`;
+  root.onclick = event => {
+    const positionButton = event.target.closest('[data-word-pos]');
+    const markButton = event.target.closest('[data-word-mark]');
+    if (!positionButton && !markButton) return;
+    stopSample();
+    if (positionButton) {
+      position = positionButton.dataset.wordPos;
+      if (!data[position][mark]) mark = Object.keys(data[position])[0];
+    } else {
+      mark = markButton.dataset.wordMark;
+    }
+    renderExamples();
+  };
+  renderExamples();
+}
+
+const traitModels = {
+  'الهمس': ['س', 'sukun', 'middle'],
+  'الجهر': ['ب', 'shadda', 'middle'],
+  'الشدّة': ['ب', 'sukun', 'middle'],
+  'التوسّط': ['ل', 'sukun', 'middle'],
+  'الرخاوة': ['ش', 'sukun', 'middle'],
+  'الاستعلاء': ['ص', 'kasra', 'first'],
+  'الاستفال': ['س','kasra','first'],
+  'الإطباق': ['ض', 'fatha'],
+  'الانفتاح': ['ف', 'fatha'],
+  'الإذلاق': ['ب', 'kasra','first'],
+  'الإصمات': ['ق', 'damma','first'],
+  'الصفير': ['س', 'sukun', 'middle'],
+  'القلقلة': ['ق','sukun','middle'],
+  'اللين': ['و','leen','middle'],
+  'الانحراف': ['ل','sukun','middle'],
+  'التكرير': ['ر','fatha','first'],
+  'التفشّي': ['ش','sukun','middle'],
+  'الاستطالة': ['ض','shadda','middle'],
+  'الغنّة': ['ن','shadda','middle'],
+};
+
+const maddName = { ا: 'الألف المدّية', و: 'الواو المدّية', ي: 'الياء المدّية' };
+
+function letterLinks(glyphs, mark = '') {
+  return glyphs.split(' ').map(glyph => {
+    const index = letters.findIndex(([letter]) => letterGlyph(letter) === letterGlyph(glyph));
+    const [, name] = letters[index];
+    const location = letterKeys[index] + (mark ? '-' + mark : '');
+    return `<a class="chip topic-link" href="#letters:${location}" aria-label="تدرّب على ${mark === 'madd' ? maddName[glyph] : name}">${glyph}</a>`;
+  }).join('');
+}
+
+function groupedPlaces() {
+  return `<div class="explore-list">${places.map(([group, description, rows]) => `
+    <details><summary><span>${group}</span><span class="group-count">${number(rows.length)}</span></summary>
+    <p>${description}</p>
+    ${rows.map(([place, glyphs]) => {
+      const mark = group === 'الجوف' ? 'madd' : '';
+      const note = group === 'اللسان' && glyphs.includes('ي') ? 'الياء غير المدّية' :
+        group === 'الشفتان' && glyphs.includes('و') ? 'الواو غير المدّية' : '';
+      return `<div class="topic-row"><div><h3>${place}</h3>${note ? `<p>${note}</p>` : ''}</div>
+        <div class="word-position-options">${letterLinks(glyphs, mark)}</div></div>`;
+    }).join('')}
+    </details>`).join('')}</div>`;
+}
+
+function chapterJumps(items, label) {
+  return `<nav class="lesson-jumps" aria-label="${label}">${items.map(([id, title, graphic]) =>
+    `<button type="button" class="chip" data-jump="${id}">${icon(graphic)} ${title}</button>`).join('')}</nav>`;
+}
+
+function bindChapterJumps() {
+  main.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', () => {
+    const panel = document.getElementById(button.dataset.jump);
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }));
+}
+
+function indexedChoices(indices, rows, label, extraClass = '') {
+  return `<div class="tabs ${extraClass}" role="group" aria-label="${label}">${indices.map(index =>
+    `<button type="button" class="chip" data-choice="${index}" aria-pressed="false">${rows[index][0]}</button>`).join('')}</div>`;
+}
+
+function letterLesson(selection) {
+  main.innerHTML = heading(titles.letters, 'اختر حرفًا ثم استمع إلى نطقه في كلمات من القرآن بحسب موضعه وتشكيله.') + `
+    ${chapterJumps([
+      ['letter-training', 'استمع إلى الحروف', 'sound'], ['places-map', 'خريطة المخارج', 'grid'], ['letter-families', 'ألقاب الحروف', 'book'],
+    ], 'أجزاء درس المخارج')}
+    <section class="panel curriculum-anchor" id="letter-training" tabindex="-1">
+      <h2>تدريب الحروف</h2>
+      ${chips(letters.map(([glyph]) => glyph), 'الحروف', 'letters')}
+      ${audioOptions()}
+      <div class="lesson-display" id="letter-detail" aria-live="polite"></div><div class="word-practice" id="letter-word-practice"></div>
+      <div class="bottom-actions">${practice('letters')} <a class="text-link" href="#traits">استكشف الصفات</a></div>
+      ${completion('letters')}
+    </section>
+    <section class="panel curriculum-anchor" id="places-map" tabindex="-1">
+      <h2>المخارج الخمسة ومواضعها السبعة عشر</h2>
+      <p>المخرج هو موضع خروج الحرف. جرّب نطق حرف ساكن بعد همزة متحرّكة، مثل «أَبْ»، ولاحظ أين ينتهي صوته.</p>
+      ${groupedPlaces()}
+    </section>
+    <section class="panel curriculum-anchor" id="letter-families" tabindex="-1">
+      <h2>ألقاب الحروف</h2><p>تُسمّى كل مجموعة بحسب موضع خروج حروفها. اختر حرفًا من المجموعة واسمعه في كلمة.</p>
+      <div class="articulation-families">${articulationFamilies.map(([name, glyphs, guide, mark]) => `
+        <article><h3>${name}</h3><p>${guide}</p><div class="word-position-options">${letterLinks(glyphs, mark)}</div></article>`).join('')}</div>
+      <p><a class="text-link" href="#lesson:mouth">شرح إضافي للمخارج من المختصر المفيد</a></p>
+    </section>
+    ${taisirCitation('٦–١٠')}`;
+  const requestedMadd = selection?.endsWith('-madd');
+  const requestedKey = requestedMadd ? selection.slice(0, -5) : selection;
+  const selectedIndex = letterKeys.includes(requestedKey) ? letterKeys.indexOf(requestedKey) : 1;
+  let initialMark = requestedMadd ? 'madd' : '';
+  bindChapterJumps();
+  bindChoices(index => {
+    const [glyph, name, place, guide] = letters[index];
+    const precedingVowel = { ا: 'فتحة', و: 'ضمّة', ي: 'كسرة' };
+    const isMadd = initialMark === 'madd' && Object.hasOwn(maddName, glyph);
+    const activeTraits = letterTraits(isMadd ? 'ا' : glyph);
+    $('#letter-detail').innerHTML = `
+      <div class="lesson-layout">
+        <div><h3>${isMadd ? maddName[glyph] : name}</h3><p><strong>المخرج</strong> · ${isMadd ? 'الجوف' : place}</p>
+          <p>${isMadd ? `استمع إلى امتداد الصوت بعد ${precedingVowel[glyph]} الحرف السابق.` : guide}</p>
+          <div class="trait-badges">${activeTraits.map(trait => `<a href="#traits:${traits.findIndex(([name]) => name === trait)}">${trait}</a>`).join('')}</div>
+        </div>
+        <div class="lesson-glyph example" aria-hidden="true">${glyph}</div>
+      </div>`;
+    renderWordPractice($('#letter-word-practice'), glyph, isMadd ? 'madd' : glyph === 'ب' ? 'kasra' : undefined);
+    initialMark = '';
+  }, selectedIndex);
+  main.querySelectorAll('[data-choice]').forEach((button, index) => { button.setAttribute('aria-label', letters[index][1]); });
+}
+
+function traitsLesson(selection) {
+  const index = Number(selection);
+  const otherTraits = traits.map((_, i) => i).slice(traitPairs.flat().length);
+  main.innerHTML = heading(titles.traits, 'اختر الصفة، ثم اختر أحد حروفها واستمع إليه في كلمة قرآنية.') + `
+    <section class="panel">
+      <div class="curriculum-picker">
+        <section>
+          <h2>صفات لها مقابل</h2>
+          <div class="trait-pairs">${traitPairs.map(pair => indexedChoices(pair, traits,
+            pair.map(i => traits[i][0]).join(' و'), 'trait-pair')).join('')}</div>
+        </section>
+        <section>
+          <h2>صفات بلا مقابل</h2>
+          ${indexedChoices(otherTraits, traits, 'صفات بلا مقابل', 'trait-choices')}
+        </section>
+      </div>
+      ${audioOptions()}
+      <div id="trait-detail" class="lesson-display" aria-live="polite"></div>
+      <div id="trait-word-practice" class="word-practice"></div>
+      <div class="bottom-actions">${practice('traits')} <a class="text-link" href="#lesson:contrast">قارن بين صوتين من المختصر</a></div>${completion('traits')}
+    </section>
+    ${taisirCitation('١١–١٦')}`;
+  bindChoices(i => {
+    const [name, group, description] = traits[i];
+    const [suggested, mark, position] = traitModels[name];
+    const pair = traitPairs.find(indices => indices.includes(i));
+    const contexts = pair?.filter(index => index !== i).map(index => traits[index][0]);
+    const members = name === 'اللين' ? ['و','ي'] : letters.filter(([glyph]) => letterTraits(glyph).includes(name)).map(([glyph]) => letterGlyph(glyph));
+    $('#trait-detail').innerHTML = `<h2>${name}</h2><p>${description}</p>
+      ${contexts ? `<p class="muted">قارن في المجموعة مع ${contexts.join(' و')}.</p>` : ''}
+      ${group && name !== 'اللين' ? `<p class="muted">${group}</p>` : ''}
+      <div class="trait-letter-options" role="group" aria-label="حروف ${name}">${members.map(glyph => `<button class="chip" type="button" data-trait-letter="${glyph}" aria-pressed="false">${glyph}</button>`).join('')}</div>`;
+    const buttons = [...$('#trait-detail').querySelectorAll('[data-trait-letter]')];
+    const selectLetter = button => {
+      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      renderWordPractice($('#trait-word-practice'), button.dataset.traitLetter, mark, position);
+    };
+    buttons.forEach(button => button.addEventListener('click', () => selectLetter(button)));
+    selectLetter(buttons.find(button => button.dataset.traitLetter === suggested) ?? buttons[0]);
+  }, Number.isInteger(index) && index >= 0 && index < traits.length ? index : 0);
+}
+
+const marks = [
+  ...vowels.map((row, index) => index === 1 ? ['الضمة','قُ','علامة تشبه الواو الصغيرة فوق الحرف. ضُمّ شفتيك عند نطق القاف المضمومة.','قُ'] : row),
+  ['التنوين بالفتح','أً','صوت نون ساكنة يُسمع في الوصل.','أً'],
+  ['التنوين بالضم','أٌ','صوت نون ساكنة بعد الضم في الوصل.','أٌ'],
+  ['التنوين بالكسر','أٍ','صوت نون ساكنة بعد الكسر في الوصل.','أٍ'],
+];
+const markModels = [
+  ['ب','fatha','first'], ['ق','damma','first'], ['ب','kasra','first'],
+  ['ع','sukun','middle'], ['ب','shadda','middle'], ['ر','fathatan','last'],
+  ['د','dammatan','last'], ['م','kasratan','last'],
+];
+
+function vowelLesson() {
+  main.innerHTML = heading(titles.vowels, 'اختر علامة، ثم استمع إلى نطقها داخل كلمة من القرآن.') + `
+    <section class="panel">
+      ${chips(marks.map(([name]) => name), 'علامات الضبط')}
+      ${audioOptions()}
+      <div class="lesson-display" id="vowel-detail" aria-live="polite"></div>
+      <div class="word-practice" id="vowel-word-practice"></div>
+      <div class="bottom-actions">${practice('vowels')}</div>${completion('vowels')}
+    </section>`;
+  bindChoices(index => {
+    const [name, example, description] = marks[index];
+    const [glyph, mark, position] = markModels[index];
+    $('#vowel-detail').innerHTML = `<h2>${name}</h2><div class="example">${example}</div><p>${description}</p>`;
+    renderWordPractice($('#vowel-word-practice'), glyph, mark, position);
+  });
+}
+
+function tajweedLesson(selection) {
+  main.innerHTML = heading(titles.tajweed, 'اختر بابًا، واقرأ القاعدة ثم استمع إلى الشاهد وجرّب القراءة.') + `
+    <section class="panel">
+      <div class="curriculum-picker">${rulePaths.map(([label, indices]) => `
+        <section><h2>${label}</h2>${indexedChoices(indices, rules, label)}</section>`).join('')}</div>
+      ${audioOptions()}
+      <div id="tajweed-detail" class="explore-list"></div>
+      ${audioCredit}
+      <div class="bottom-actions">${practice('tajweed')} <a class="text-link" href="#levels:practice">جميع تدريبات الأحكام</a>
+        <a class="text-link" href="#guide:ruling">دروس التجويد في المختصر المفيد</a></div>${completion('tajweed')}
+    </section>`;
+  bindChoices(index => {
+    const [name, items] = rules[index];
+    const { pages, drill, related, itemDrills } = ruleSections[index];
+    $('#tajweed-detail').innerHTML = `<h2>${name}</h2>${items.map(([title, example, guide, ref, instruction, extra], i) => {
+      const drillId = itemDrills?.[i];
+      const audio = title === 'السكت'
+        ? sourceLink('https://www.youtube.com/watch?v=Hr6dnb_Dl5s', 'شاهد تطبيق السكت في درس العتبة العباسية')
+        : ayahSample(ref);
+      return `<details ${i === 0 ? 'open' : ''}>
+        <summary>${title}</summary>
+        <p class="example rule-example">${example}</p><p>${guide}</p>
+        <p class="muted">${instruction}</p>
+        <div class="actions">${audio}${extra ? ayahSample(extra, 'اسمع الشاهد الثاني') : ''}
+          ${drillId ? `<a class="btn secondary" href="#drill:${drillId}">${icon('sound')} استمع وطبّق</a>` : ''}
+        </div>
+      </details>`;
+    }).join('')}
+    ${drill ? `<div class="actions rule-next"><a class="btn secondary" href="#drill:${drill}">${icon('sound')} جرّب التدريب الصوتي</a></div>` : ''}
+    ${related ? `<div class="actions rule-next">${related.map(i => `<a class="text-link" href="#tajweed:${i}">${rules[i][0]}</a>`).join('')}</div>` : ''}
+    ${taisirCitation(pages)}`;
+  }, selection !== undefined && /^\d+$/.test(selection) && Number(selection) < rules.length ? Number(selection) : 0);
+}
+
+function surahLesson() {
+  main.innerHTML = heading(titles.surahs, 'استمع إلى القارئ وتابع الآيات، ثم اقرأ كلّ آية بصوتك.') + `
+    <section class="panel">
+      ${chips(surahs.map(({ title }) => 'سورة ' + title), 'السور')}
+      ${audioOptions()}
+      <div id="surah-detail"></div>
+      ${completion('surahs')}
+    </section>
+    <section class="panel">
+      <h2>سجّل تلاوتك</h2>
+      <p>استمع إلى تسجيلك وقارن قراءتك بتلاوة القارئ. يبقى التسجيل على جهازك حتى تغادر الدرس.</p>
+      <div id="record-controls" class="actions">
+        <button id="start-record" type="button" class="btn secondary">${icon('mic')} ابدأ التسجيل</button>
+        <button id="stop-record" type="button" class="btn secondary" disabled>أوقف التسجيل</button>
+      </div>
+      <p id="record-status" class="record-status" role="status"></p>
+      <audio id="recording" aria-label="تسجيل تلاوتك" controls hidden></audio>
+    </section>`;
+  bindChoices(index => {
+    $('#recitation')?.pause();
+    const surah = surahs[index];
+    const detail = $('#surah-detail');
+    const chapterPath = surah.id && chapterAudio[surah.id] && `audio/${surah.id}.mp3`;
+    const verseList = surah.verses.map((verse, i) => {
+      const verseNumber = surah.countBasmala ? i + 1 : i;
+      const ref = verseNumber ? `${surah.number}:${verseNumber}` : '1:1';
+      return `<div class="ayah">
+        ${verseNumber ? `<span class="ayah-index">${number(verseNumber)}</span>` : ''}
+        <span class="example">${verse}</span>
+        ${ayahSample(ref, verseNumber ? `اسمع الآية ${number(verseNumber)}` : 'اسمع البسملة')}
+      </div>`;
+    }).join('');
+    detail.innerHTML = `
+      <div class="lesson-display">${verseList}</div>
+      <div class="audio-row">
+        ${audioCredit}
+        ${chapterPath ? `
+          <p><strong>التلاوة الكاملة بصوت ${surah.reader}</strong></p>
+          <audio id="recitation" aria-label="تلاوة سورة ${surah.title}" src="${chapterPath}" controls preload="none"></audio>
+          <p><label for="audio-speed">سرعة التلاوة</label> <select class="chip" id="audio-speed"><option value="1">عادية</option><option value="0.85">أبطأ قليلًا</option></select><label class="repeat"><input type="checkbox" id="audio-repeat"> كرّر التلاوة</label></p>
+          <p id="recitation-error" role="status" hidden>تعذّر تشغيل التلاوة هنا. يمكنك سماعها من رابط التسجيل.</p>
+          <p>${sourceLink('https://shiamedia.com/play-' + surah.id, 'التسجيل في موقع صوت الشيعة')}</p>
+        ` : `<div>${sample(surah.verses.map((_, i) => verseAudio[i ? `${surah.number}:${i}` : '1:1']), 'اسمع الآيات بالتتابع', true)}</div>`}
+      </div>`;
+    const player = $('#recitation');
+    if (player) {
+      player.addEventListener('error', () => { $('#recitation-error', detail).hidden = false; });
+      $('#audio-speed').addEventListener('change', (event) => { player.playbackRate = Number(event.currentTarget.value); });
+      $('#audio-repeat').addEventListener('change', (event) => { player.loop = event.currentTarget.checked; });
+      player.addEventListener('play', () => { stopSample(); $('#recording').pause(); });
+    }
+  });
+  dispose = bindRecorder();
+}
+
+function bindRecorder() {
+  const start = $('#start-record');
+  const stop = $('#stop-record');
+  const status = $('#record-status');
+  const recording = $('#recording');
+  let recorder;
+  let stream;
+  let url;
+  let timer;
+  let active = true;
+  const resetStream = () => {
+    clearTimeout(timer);
+    stream?.getTracks().forEach(track => track.stop());
+    stream = undefined;
+  };
+  const clearAudio = () => {
+    recording.pause();
+    recording.removeAttribute('src');
+    recording.load();
+    recording.hidden = true;
+    if (url) URL.revokeObjectURL(url);
+    url = undefined;
+  };
+
+  recording.addEventListener('play', () => { stopSample(); $('#recitation')?.pause(); });
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    start.disabled = true;
+    status.textContent = 'التسجيل غير متاح في هذا المتصفح.';
+  }
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    status.textContent = 'اسمح للمتصفح باستعمال الميكروفون للبدء.';
+    try {
+      const input = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!active) {
+        input.getTracks().forEach(track => track.stop());
+        return;
+      }
+      stream = input;
+      stopSample();
+      $('#recitation')?.pause();
+      clearAudio();
+      const chunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.addEventListener('dataavailable', ({ data }) => { if (data.size) chunks.push(data); });
+      recorder.addEventListener('stop', () => {
+        resetStream();
+        if (!active) return;
+        start.disabled = false;
+        stop.disabled = true;
+        if (!chunks.length) {
+          status.textContent = 'لم يُحفَظ صوت. جرّب مرة أخرى.';
+          return;
+        }
+        url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+        recording.src = url;
+        recording.hidden = false;
+        status.textContent = 'تسجيلك جاهز للاستماع.';
+      });
+      recorder.start();
+      timer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 60000);
+      stop.disabled = false;
+      status.textContent = 'جارٍ التسجيل. اقرأ الآن، ثم أوقف التسجيل عند الانتهاء.';
+    } catch {
+      resetStream();
+      if (!active) return;
+      start.disabled = false;
+      status.textContent = 'تعذّر تشغيل الميكروفون. تحقّق من إذن الوصول واتصال الميكروفون.';
+    }
+  });
+  stop.addEventListener('click', () => {
+    stop.disabled = true;
+    if (recorder?.state === 'recording') recorder.stop();
+  });
+  return () => {
+    active = false;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    resetStream();
+    clearAudio();
+  };
+}
+
+function quiz(selection) {
+  const listening = [
+    ['ما الحرف الذي سمعته بالفتحة؟', ['الباء','التاء','الثاء'], 0, 'هذا صوت الباء المفتوحة «بَ».', letterAudio['baa-fatha']],
+    ['ما الحرف الذي سمعته بالكسرة؟', ['السين','الشين','الصاد'], 1, 'هذا صوت الشين المكسورة «شِ».', letterAudio['sheen-kasra']],
+    ['أيّ حرف سمعتَ اسمه؟', ['الكاف','الغين','القاف'], 2, 'القاف يخرج من أقصى اللسان عند الحنك الرخو.', letterAudio.qaaf],
+    ['ما الحركة التي سمعتها مع الهمزة؟', ['الفتحة','الكسرة','الضمّة'], 2, 'هذه همزة مضمومة «أُ».', letterAudio['hamza-damma']],
+    ['أيّ صوت مدّ سمعته مع الباء؟', ['ياء المدّ','ألف المدّ','واو المدّ'], 1, 'سمعت «بَا» وفيها ألف بعد الفتحة.', letterAudio['baa-madd-alif']],
+    ['أيّ حرف سُمعت فيه القلقلة في آخر الآية؟', ['الدال','الحاء','الهاء'], 0, 'الدال في «أَحَدٌ» تسكن عند الوقف وتُقلقل.', verseAudio['112:1']],
+  ];
+  const topics = [
+    ['all','مراجعة عامة',[...questions, ...Object.values(extraQuestions).flat()]],
+    ['listen','اختبار الاستماع',listening],
+    ['letters','المخارج',[questions[0], questions[2], ...extraQuestions.letters]],
+    ['vowels','الحركات والضبط',[questions[1], questions[4], ['أيّ حرف عليه ضمّة؟',['بِ','بُ','بَ'],1,'علامة الضمّة فوق الحرف تشبه واوًا صغيرة.'], ['أيّ حرف عليه سكون؟',['بّ','بَ','بْ'],2,'تعرّف السكون من العلامة فوق الحرف.']]],
+    ['traits','الصفات',extraQuestions.traits],
+    ['tajweed','أحكام التلاوة',[questions[3], questions[5], ...extraQuestions.tajweed]],
+  ];
+  const active = topics.find(([id]) => id === selection) ?? topics[0];
+  const bank = active[2];
+  let index = 0;
+  let score = 0;
+  main.innerHTML = heading(titles.quiz, 'اختر إجابة لكلّ سؤال واقرأ الشرح بعد الإجابة.') + `<nav class="tabs" aria-label="موضوع الاختبار">
+    ${topics.map(([id, title]) => `<a class="chip topic-link" href="#quiz:${id}" ${id === active[0] ? 'aria-current="page"' : ''}>${title}</a>`).join('')}
+  </nav><section class="panel" id="question"></section>`;
+  const target = $('#question');
+  const show = (focus = false) => {
+    stopSample();
+    if (index >= bank.length) {
+      target.innerHTML = `<h2 tabindex="-1">أكملت الاختبار!</h2><p class="example">${number(score)} من ${number(bank.length)}</p><p>يمكنك العودة إلى الدروس أو المحاولة مرة أخرى.</p><div class="bottom-actions"><button id="restart-quiz" class="btn primary">أعد الاختبار</button><a class="btn secondary" href="#home">عُد إلى الرئيسية</a></div>`;
+      $('#restart-quiz').addEventListener('click', () => { index = 0; score = 0; show(true); });
+    } else {
+      const [prompt, options, answer, explanation, sound] = bank[index];
+      target.innerHTML = `<p class="muted">السؤال ${number(index + 1)} من ${number(bank.length)}</p><h2 tabindex="-1">${prompt}</h2>${sound ? `<div class="actions">${sample(sound, 'استمع قبل الإجابة', true)}</div>${audioOptions()}` : ''}<div class="quiz-options">${options.map((option, i) => `<button class="btn secondary" data-answer="${i}">${option}</button>`).join('')}</div><p id="feedback" class="feedback" role="status"></p><button id="next-question" class="btn primary" disabled>${index === bank.length - 1 ? 'عرض النتيجة' : 'السؤال التالي'}</button>`;
+      const buttons = [...target.querySelectorAll('[data-answer]')];
+      const next = $('#next-question');
+      buttons.forEach((button, i) => button.addEventListener('click', () => {
+        const correct = i === answer;
+        if (correct) { score += 1; celebrate(); }
+        buttons.forEach(option => { option.disabled = true; });
+        buttons[answer].classList.add('correct');
+        if (!correct) button.classList.add('incorrect');
+        const feedback = $('#feedback');
+        feedback.classList.add(correct ? 'good' : 'retry');
+        feedback.textContent = (correct ? 'أحسنت! ' : 'الإجابة الصحيحة هي «' + options[answer] + '». ') + explanation;
+        next.disabled = false;
+        next.focus();
+      }));
+      next.addEventListener('click', () => { index += 1; show(true); });
+    }
+    if (focus) $('h2', target).focus();
+  };
+  show();
+}
+
+function sources() {
+  main.innerHTML = heading(titles.sources, 'مراجع إمامية لمحتوى الدروس وروابط تسجيلات التلاوة.') + `
+    <section class="panel">
+      <h2>مراجع الدروس</h2>
+      ${taisirCitation('٥–٤٥')}
+      <p class="muted">مرجع ترتيب دروس مخارج الحروف وألقابها، وصفات الحروف، وأحكام التلاوة.</p>
+      ${bookCitation()}
+      <p><a class="text-link" href="#guide">استعرض الدروس المستخرجة من الكتاب</a></p>
+      <ul class="source-list">
+        <li>${sourceLink(references.tajweed, 'دروس في تجويد القرآن — مكتبة المعارف الإسلامية')}<div class="muted">مخارج الحروف والضبط القرآني وأحكام التلاوة.</div></li>
+        <li>${sourceLink('https://books.almaaref.org/view.php?id=521', 'صفات الحروف — مكتبة المعارف الإسلامية')}</li>
+        <li>${sourceLink(references.prayer, 'منهاج الصالحين — مكتب السيد علي الحسيني السيستاني')}<div class="muted">فصل القراءة في الصلاة، ولا سيّما المسألتان ٦٠٣ و٦٠٦.</div></li>
+        <li>${sourceLink(references.institute, 'المجمع العلمي للقرآن الكريم — العتبة العباسية المقدسة')}<div class="muted">مرجع للاطلاع على موضوعات دورات التلاوة والنطق في المجمع العلمي.</div></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>مصادر الصوت</h2>
+      <p>${sourceLink('https://everyayah.com/recitations_ayat.html', 'التلاوة المرتّلة للشيخ محمود خليل الحصري — EveryAyah')} · ${sourceLink('https://github.com/cpfair/quran-align', 'توقيت المقاطع من quran-align — Collin Fair')} (CC BY 4.0).</p>
+      <p>${sourceLink('https://quran.foundation/', 'صوت الكلمات القرآنية — Quran Foundation')} و${sourceLink('https://github.com/risan/quran-json', 'نص أمثلة الكلمات — quran-json')} (${sourceLink('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}).</p>
+      <ul class="source-list">
+        <li>${sourceLink('https://www.i-love-quran.com/ar/sounds', 'أصوات الحروف والحركات — أحب القرآن')}<div class="muted">نماذج نطق الحروف والحركات.</div></li>
+        <li>${sourceLink('https://everyayah.com/', 'شواهد الآيات بصوت كريم منصوري — EveryAyah')}</li>
+        <li>${sourceLink('https://www.youtube.com/watch?v=jvDMfzcjJBY', 'درس مخارج الحروف بصوت الشيخ رافع العامري — معهد القرآن الكريم في العتبة العباسية المقدسة')}</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>التلاوات من مكتبة صوت الشيعة</h2>
+      <ul class="source-list">${surahs.filter(surah => surah.id).map(surah => `<li>${sourceLink('https://shiamedia.com/play-' + surah.id, 'سورة ' + surah.title + ' — ' + surah.reader)}</li>`).join('')}</ul>
+    </section>`;
+}
+
+const taisirCitation = pages => `<div class="book-reference">
+  <span class="reference-icon">${icon('book')}</span>
+  <div><strong>تيسير قواعد التلاوة</strong><p>مجاهد نجاة</p><p class="book-pages">الصفحات ${pages}</p></div>
+</div>`;
+
+const bookCitation = (pages = '') => `<div class="book-reference">
+  <span class="reference-icon">${icon('book')}</span>
+  <div><strong>${bookName}</strong><p>${bookAuthor} · ${bookPublisher} · الطبعة الثالثة، ٢٠٢١</p>${pages ? `<p class="book-pages">الصفحات ${pages}</p>` : ''}</div>
+</div>`;
+
+const normalizeSearch = value => value.normalize('NFKC')
+  .replace(/[\u064b-\u065f\u0670ـ]/g, '').replace(/[أإآٱ]/g, 'ا')
+  .replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+
+function guide(selected) {
+  const active = bookSections.find(section => section.id === selected);
+  main.innerHTML = heading(titles.guide, 'اختر درسًا بحسب مستواك، واستمع إلى الشاهد قبل أن تجرّب القراءة.') + `
+    <section class="panel fundamentals" aria-labelledby="fundamentals-title">
+      <div class="course-heading"><h2 id="fundamentals-title">التدريب التفاعلي</h2><a href="#levels" class="btn secondary">مسارات التعلّم</a><a href="#classroom" class="btn secondary">${icon('screen')} وضع الصف</a></div>
+      <div class="study-shortcuts">${lessons.map(lesson => `<a href="#${lesson.id}">${tile(lesson)}<strong>${lesson.title}</strong></a>`).join('')}</div>
+    </section>
+    <section class="panel guide-panel" aria-labelledby="book-index-title">
+      <h2 id="book-index-title">دروس المختصر المفيد</h2>
+      ${bookCitation()}
+      <label class="book-search" for="book-search">${icon('search')}<input id="book-search" type="search" placeholder="ابحث مثلًا عن المدّ أو البسملة" aria-label="ابحث في دروس المختصر المفيد"></label>
+      <div class="tabs section-filters" role="group" aria-label="أبواب المختصر المفيد">
+        <button type="button" class="chip" data-book-filter="all" aria-pressed="${String(!active)}">جميع الدروس</button>
+        ${bookSections.map(section => `<button type="button" class="chip" data-book-filter="${section.id}" aria-pressed="${String(section === active)}">${section.title}</button>`).join('')}
+      </div>
+      <p id="book-results-count" class="muted" role="status"></p>
+      <div id="book-results" class="book-results"></div>
+    </section>`;
+  const search = $('#book-search');
+  const selectors = [...main.querySelectorAll('[data-book-filter]')];
+  let filter = active?.id ?? 'all';
+  const present = () => {
+    const terms = normalizeSearch(search.value).split(' ').filter(Boolean);
+    const sections = bookSections.filter(section => filter === 'all' || section.id === filter);
+    let count = 0;
+    $('#book-results').innerHTML = sections.map(section => {
+      const matches = bookLessons.filter(lesson => {
+        if (lesson.section !== section.id) return false;
+        const haystack = normalizeSearch([section.title, lesson.title, ...lesson.points].join(' '));
+        return terms.every(term => haystack.includes(term));
+      });
+      if (!matches.length) return '';
+      count += matches.length;
+      return `<section class="book-group"><div class="book-group-title">${tile(section)}<div><h3>${section.title}</h3><p class="muted">ص ${section.pages}</p></div></div>
+        <div class="book-lesson-list">${matches.map(lesson => `<a href="#lesson:${lesson.id}" class="book-lesson-link"><strong>${lesson.title}</strong><span class="lesson-page">ص ${lesson.pages}</span></a>`).join('')}</div></section>`;
+    }).join('');
+    $('#book-results-count').textContent = count ? `${number(count)} درسًا` : 'لم نجد درسًا مطابقًا. جرّب كلمة أقصر أو اختر جميع الدروس.';
+  };
+  selectors.forEach(button => button.addEventListener('click', () => {
+    filter = button.dataset.bookFilter;
+    selectors.forEach(item => item.setAttribute('aria-pressed', String(button === item)));
+    present();
+  }));
+  search.addEventListener('input', present);
+  present();
+}
+
+function bookLesson(id) {
+  const current = bookLessons.find(lesson => lesson.id === id);
+  if (!current) {
+    guide();
+    return;
+  }
+  const section = bookSections.find(item => item.id === current.section);
+  const [question, options, answer, feedback] = current.quiz;
+  const index = bookLessons.indexOf(current);
+  const previous = bookLessons[index - 1];
+  const next = bookLessons[index + 1];
+  const related = current.related ? `<a class="btn secondary" href="#${current.related[0]}">${current.related[1]}</a>` : '';
+  main.innerHTML = `
+    <div class="lesson-breadcrumb"><a class="text-link" href="#guide">المنهج</a><span aria-hidden="true">/</span><a class="text-link" href="#guide:${section.id}">${section.title}</a></div>
+    ${heading(current.title, '')}
+    <nav class="lesson-jumps" aria-label="أجزاء الدرس">
+      <button type="button" class="chip" data-jump="lesson-explain">${icon('book')} الشرح</button>
+      <button type="button" class="chip" data-jump="lesson-listen">${icon('sound')} استمع</button>
+      <button type="button" class="chip" data-jump="lesson-review">${icon('puzzle')} جرّب</button>
+    </nav>
+    <section class="panel book-detail" id="lesson-explain" tabindex="-1">
+      <h2>الشرح</h2>
+      <ul class="book-points">${current.points.map(point => `<li>${point}</li>`).join('')}</ul>
+      ${current.illustration ? `<figure class="book-diagram"><img src="${current.illustration}" width="640" height="250" alt="رسوم توضح أوضاع الشفتين عند الباء والواو والميم ومسار الغنة عند النون والميم"><figcaption>مقتطف من رسوم المخارج في المختصر المفيد، ص ٢٧.</figcaption></figure>` : ''}
+    </section>
+    <section class="panel book-detail" id="lesson-listen" tabindex="-1">
+      <h2>استمع وردّد</h2>
+      ${audioOptions()}
+      <div class="recorded-examples">${current.models.map(([ref, label]) => ayahSample(ref, label)).join('')}</div>
+      ${audioCredit}
+      ${current.external ? `<p>${sourceLink(...current.external)}</p>` : ''}
+    </section>
+    <section class="panel book-detail" id="lesson-review" tabindex="-1">
+      <h2>جرّب ما تعلّمت</h2>
+      <p>${question}</p>
+      <div class="quiz-options book-options">${options.map((option, i) => `<button class="btn secondary" type="button" data-book-answer="${i}">${option}</button>`).join('')}</div>
+      <p id="book-feedback" class="feedback" role="status"></p>
+      ${related ? `<div class="bottom-actions">${related}</div>` : ''}
+    </section>
+    ${bookCitation(current.pages)}
+    <nav class="lesson-pager" aria-label="التنقل بين دروس المختصر">
+      ${previous ? `<a class="btn secondary" href="#lesson:${previous.id}">السابق · ${previous.title}</a>` : '<a class="btn secondary" href="#guide">جميع الدروس</a>'}
+      ${next ? `<a class="btn primary" href="#lesson:${next.id}">التالي · ${next.title}</a>` : '<a class="btn primary" href="#guide">جميع الدروس</a>'}
+    </nav>`;
+  bindChapterJumps();
+  const buttons = [...main.querySelectorAll('[data-book-answer]')];
+  buttons.forEach((button, i) => button.addEventListener('click', () => {
+    buttons.forEach(item => { item.disabled = true; });
+    buttons[answer].classList.add('correct');
+    const result = $('#book-feedback');
+    result.textContent = (i === answer ? 'أحسنت! ' : 'الإجابة الصحيحة: ' + options[answer] + '. ') + feedback;
+    result.classList.add(i === answer ? 'good' : 'retry');
+    if (i === answer) celebrate();
+    if (i !== answer) button.classList.add('incorrect');
+  }));
+}
+
+
+function normalizeArabic(text) {
+  return String(text || '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[\s.,،؛؟!«»"()\[\]]+/g, ' ')
+    .trim();
+}
+
+const verseWordsCache = new Map();
+const reciterAyahCache = new Map();
+const reciters = [
+  { id: '7', name: 'الشيخ مشاري العفاسي', enName: 'Mishary Alafasy' },
+  { id: '6', name: 'الشيخ محمود الحصري', enName: 'Mahmoud Al-Husary' },
+  { id: '9', name: 'الشيخ محمد المنشاوي', enName: 'Muhammad Al-Minshawi' },
+  { id: '2', name: 'الشيخ عبد الباسط عبد الصمد', enName: 'Abdul Basit' },
+];
+let selectedReciter = '7';
+try { selectedReciter = localStorage.getItem('sanabil-reciter') || '7'; } catch {}
+
+async function getVerseWords(surah, ayah) {
+  const key = `${surah}:${ayah}`;
+  if (verseWordsCache.has(key)) return verseWordsCache.get(key);
+  const res = await fetch(`https://api.quran.com/api/v4/verses/by_key/${key}?words=true&word_fields=text_uthmani`);
+  const data = await res.json();
+  const words = (data?.verse?.words || [])
+    .filter(w => w.char_type_name === 'word' && normUthmani(w.text_uthmani).length > 0)
+    .map((w, idx) => ({ ...w, realIndex: idx + 1 }));
+  verseWordsCache.set(key, words);
+  return words;
+}
+
+async function getReciterAyah(reciterId, surah, ayah) {
+  const key = `${reciterId}:${surah}:${ayah}`;
+  if (reciterAyahCache.has(key)) return reciterAyahCache.get(key);
+  const res = await fetch(`https://api.quran.com/api/v4/recitations/${reciterId}/by_ayah/${surah}:${ayah}`);
+  const data = await res.json();
+  const file = data?.audio_files?.[0] || null;
+  reciterAyahCache.set(key, file);
+  return file;
+}
+
+function normUthmani(text) {
+  return String(text || '')
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ء/g, '')
+    .replace(/[\s.,،؛؟!«»"()\[\]]+/g, ' ')
+    .trim();
+}
+
+function wordSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 100;
+  const sk = x => x.replace(/[اوي]/g, '');
+  if (sk(a) && sk(a) === sk(b)) return 85;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return 65;
+  return 0;
+}
+
+function findMatchingWordPositions(words, item) {
+  const parts = normUthmani(item.word).split(' ').filter(Boolean);
+  const altTargets = (item.match || []).map(m => normUthmani(m).split(' ').filter(Boolean));
+
+  if (parts.length >= 2) {
+    let bestPair = null, bestScore = 0;
+    for (let i = 0; i < words.length - 1; i++) {
+      const w1 = normUthmani(words[i].text_uthmani);
+      const w2 = normUthmani(words[i + 1].text_uthmani);
+      let sc = wordSimilarity(w1, parts[0]) + wordSimilarity(w2, parts[1]);
+      for (const alt of altTargets) {
+        if (alt.length >= 2) sc = Math.max(sc, wordSimilarity(w1, alt[0]) + wordSimilarity(w2, alt[1]));
+      }
+      if (sc > bestScore) { bestScore = sc; bestPair = [words[i], words[i + 1]]; }
+    }
+    if (bestPair && bestScore >= 120) return bestPair;
+  }
+
+  const singleTargets = [parts[0], ...altTargets.map(a => a[0])].filter(Boolean);
+  let bestWord = null, bestScore = 0;
+  for (const w of words) {
+    const nw = normUthmani(w.text_uthmani);
+    for (const t of singleTargets) {
+      const sc = wordSimilarity(nw, t);
+      if (sc > bestScore) { bestScore = sc; bestWord = w; }
+    }
+  }
+  if (bestWord && bestScore >= 60) return [bestWord];
+
+  const fallback = words[Math.max(0, (item.w || 1) - 1)];
+  return fallback ? [fallback] : [];
+}
+
+const isTwoWordItem = (item) => Boolean(item.w2 || item.a2 || normUthmani(item.word).includes(' '));
+
+async function playHardWord(item, btn, statusEl) {
+  if (isTwoWordItem(item)) {
+    return playFullAyah(item, btn, statusEl);
+  }
+  stopSample();
+  btn.dataset.playing = 'true';
+  if (statusEl) { statusEl.className = 'hard-status'; statusEl.textContent = currentLang === 'en' ? 'Loading word audio...' : 'جارٍ تحميل نطق الكلمة...'; }
+
+  let stopped = false;
+  const audio = new Audio();
+  const cleanup = () => {
+    stopped = true;
+    delete btn.dataset.playing;
+    audio.pause();
+  };
+  const prevDispose = dispose;
+  dispose = () => { cleanup(); prevDispose(); };
+
+  try {
+    const pad3 = n => String(n).padStart(3, '0');
+    let urls = [];
+    if (item.a2 && item.a2 !== item.a) {
+      const parts = normUthmani(item.word).split(' ').filter(Boolean);
+      const [w1List, w2List] = await Promise.all([
+        getVerseWords(item.s, item.a),
+        getVerseWords(item.s2 || item.s, item.a2),
+      ]);
+      if (stopped) return;
+      const m1 = findMatchingWordPositions(w1List, { word: parts[0] || item.word, w: item.w, match: [parts[0]] });
+      const m2 = findMatchingWordPositions(w2List, { word: parts[1] || item.word, w: item.w2, match: [parts[1]] });
+      if (m1[0]) urls.push(`${wordAudioBase}${pad3(item.s)}_${pad3(item.a)}_${pad3(m1[0].realIndex)}.mp3`);
+      if (m2[0]) urls.push(`${wordAudioBase}${pad3(item.s2 || item.s)}_${pad3(item.a2)}_${pad3(m2[0].realIndex)}.mp3`);
+    } else {
+      const words = await getVerseWords(item.s, item.a);
+      if (stopped) return;
+      const matchedWords = findMatchingWordPositions(words, item);
+      urls = matchedWords.map(w => `${wordAudioBase}${pad3(item.s)}_${pad3(item.a)}_${pad3(w.realIndex)}.mp3`);
+    }
+    if (!urls.length) throw new Error('No word audio URL');
+
+    let idx = 0;
+    const playNext = () => {
+      if (stopped || idx >= urls.length) { cleanup(); return; }
+      audio.src = urls[idx++];
+      audio.play().then(() => { if (statusEl) statusEl.textContent = ''; }).catch(cleanup);
+    };
+    audio.addEventListener('ended', playNext);
+    playNext();
+  } catch {
+    cleanup();
+    if (statusEl) {
+      statusEl.className = 'hard-status retry';
+      statusEl.textContent = currentLang === 'en' ? 'Internet connection needed for word audio.' : 'يلزم اتصال بالإنترنت لسماع نطق الكلمة.';
+    }
+  }
+}
+
+async function playFullAyah(item, btn, statusEl) {
+  stopSample();
+  btn.dataset.playing = 'true';
+  if (statusEl) { statusEl.className = 'hard-status'; statusEl.textContent = currentLang === 'en' ? 'Loading ayah...' : 'جارٍ تحميل تلاوة الآية...'; }
+  let stopped = false;
+  const audio = new Audio();
+  const cleanup = () => { stopped = true; delete btn.dataset.playing; audio.pause(); };
+  const prevDispose = dispose;
+  dispose = () => { cleanup(); prevDispose(); };
+  try {
+    const recFile = await getReciterAyah(selectedReciter, item.s, item.a);
+    if (stopped || !recFile?.url) throw new Error('No ayah audio');
+    audio.src = recFile.url.startsWith('http') ? recFile.url : `https://verses.quran.com/${recFile.url}`;
+    audio.addEventListener('ended', cleanup);
+    await audio.play();
+    if (statusEl) statusEl.textContent = '';
+  } catch {
+    cleanup();
+    if (statusEl) {
+      statusEl.className = 'hard-status retry';
+      statusEl.textContent = currentLang === 'en' ? 'Could not load recitation.' : 'تعذّر تشغيل تلاوة الآية.';
+    }
+  }
+}
+
+function hardWords(selection) {
+  const activeCat = hardWordCategories.find(c => c.id === selection) || hardWordCategories[0];
+  let query = '';
+  const allItems = hardWordCategories.flatMap(c => c.subsections.flatMap(sub => sub.items.map(it => ({ ...it, catTitle: c.title, subTitle: sub.title }))));
+
+  main.innerHTML = heading(
+    currentLang === 'en' ? 'Tricky Quranic Words (7 Categories)' : 'مواضع وكلمات صعبة النطق (٧ أبواب)',
+    currentLang === 'en'
+      ? 'Organized into 7 categories with subsections. Listen to the single word only, then pronounce it to check your accuracy.'
+      : 'مقسّمة إلى ٧ أبواب رئيسية وأقسام فرعية. استمع لنطق الكلمة المفردة فقط، ثم انطقها للتحقق من صحّة لفظك.'
+  ) + `
+    <div class="hard-search-row">
+      <div class="book-search">
+        ${icon('search')}
+        <input id="hard-search" type="search" placeholder="${currentLang === 'en' ? 'Search a word or surah...' : 'ابحث عن كلمة أو سورة (اختياري)...'}">
+      </div>
+      <label class="reciter-picker">
+        <span>${currentLang === 'en' ? 'Reciter:' : 'القارئ:'}</span>
+        <select id="reciter-select" class="chip">
+          ${reciters.map(r => `<option value="${r.id}" ${r.id === selectedReciter ? 'selected' : ''}>${currentLang === 'en' ? r.enName : r.name}</option>`).join('')}
+        </select>
+      </label>
+    </div>
+    <nav class="tabs" aria-label="أبواب الكلمات الصعبة">
+      ${hardWordCategories.map(cat => `<a class="chip topic-link" href="#hard:${cat.id}" ${cat.id === activeCat.id ? 'aria-current="page"' : ''}>${currentLang === 'en' ? cat.enTitle : cat.title}</a>`).join('')}
+    </nav>
+    <div id="hard-results"></div>
+  `;
+
+  const resultsEl = $('#hard-results');
+  const searchInput = $('#hard-search');
+
+  const renderList = () => {
+    const q = normalizeArabic(query);
+    if (q) {
+      const matched = allItems.filter(it => normalizeArabic(it.word).includes(q) || normalizeArabic(it.surah).includes(q) || normalizeArabic(it.rule).includes(q));
+      resultsEl.innerHTML = matched.length
+        ? `<div class="hard-sub-heading"><h3>نتائج البحث</h3><span class="group-count">${number(matched.length)}</span></div><div class="hard-grid">${matched.map((it, idx) => renderCard(it, `s-${idx}`)).join('')}</div>`
+        : `<section class="panel"><p class="muted">لا توجد كلمة مطابقة لبحثك.</p></section>`;
+      bindCardEvents(matched, 's');
+      return;
+    }
+
+    let html = `<section class="panel"><div class="course-panel-head">${tile({ color: activeCat.color, icon: activeCat.icon })}<div><h2>${currentLang === 'en' ? activeCat.enTitle : activeCat.title}</h2><p>${activeCat.description}</p></div></div></section>`;
+    activeCat.subsections.forEach((sub, sIdx) => {
+      html += `<div class="hard-sub-heading"><h3>${sub.title}</h3><span class="group-count">${number(sub.items.length)}</span></div>`;
+      html += `<div class="hard-grid">${sub.items.map((it, iIdx) => renderCard(it, `${sIdx}-${iIdx}`)).join('')}</div>`;
+    });
+    resultsEl.innerHTML = html;
+    activeCat.subsections.forEach((sub, sIdx) => bindCardEvents(sub.items, String(sIdx)));
+  };
+
+  const renderCard = (item, key) => `
+    <article class="hard-card" data-key="${key}">
+      <div class="hard-card-top">
+        <span class="hard-ref">${item.surah} · ${number(item.a)}</span>
+      </div>
+      <div class="hard-word" lang="ar" dir="rtl">${item.word}</div>
+      <p class="hard-rule">${item.rule}</p>
+      <div class="hard-actions">
+        <button type="button" class="btn secondary" data-hard-play="${key}">${icon('sound')} ${isTwoWordItem(item) ? (currentLang === 'en' ? 'Connected' : 'اسمع الوصل') : (currentLang === 'en' ? 'Word Only' : 'اسمع الكلمة')}</button>
+        <button type="button" class="btn secondary" data-hard-ayah="${key}">${icon('play')} ${currentLang === 'en' ? 'Full Ayah' : 'الآية'}</button>
+        <button type="button" class="btn primary" data-hard-speak="${key}">${icon('mic')} ${currentLang === 'en' ? 'Speak & Check' : 'انطق وتحقق'}</button>
+      </div>
+      <p class="hard-status" data-hard-status="${key}" role="status"></p>
+    </article>`;
+
+  const bindCardEvents = (items, prefix) => {
+    items.forEach((item, i) => {
+      const key = `${prefix}-${i}`;
+      const playBtn = resultsEl.querySelector(`[data-hard-play="${key}"]`);
+      const ayahBtn = resultsEl.querySelector(`[data-hard-ayah="${key}"]`);
+      const speakBtn = resultsEl.querySelector(`[data-hard-speak="${key}"]`);
+      const statusEl = resultsEl.querySelector(`[data-hard-status="${key}"]`);
+      if (!playBtn || !speakBtn) return;
+
+      playBtn.addEventListener('click', () => {
+        statusEl.textContent = '';
+        playHardWord(item, playBtn, statusEl);
+      });
+      ayahBtn?.addEventListener('click', () => {
+        statusEl.textContent = '';
+        playFullAyah(item, ayahBtn, statusEl);
+      });
+
+      const startLocalRecorder = () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = currentLang === 'en' ? 'Microphone not supported here.' : 'الميكروفون غير متاح في هذا العارض.';
+          return;
+        }
+        if (window.__activeRecorder && window.__activeRecorder.state === 'recording') {
+          window.__activeRecorder.stop();
+          return;
+        }
+        statusEl.className = 'hard-status';
+        statusEl.textContent = currentLang === 'en' ? 'Recording (3s)... Speak now' : 'جارٍ التسجيل (٣ ثوانٍ)... انطق الآن';
+        speakBtn.classList.add('mic-listening');
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+          const rec = new MediaRecorder(stream);
+          window.__activeRecorder = rec;
+          const chunks = [];
+          rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+          rec.onstop = () => {
+            stream.getTracks().forEach(tr => tr.stop());
+            speakBtn.classList.remove('mic-listening');
+            if (window.__activeRecorder === rec) window.__activeRecorder = null;
+            if (!chunks.length) {
+              statusEl.className = 'hard-status retry';
+              statusEl.textContent = 'لم يتم التقاط صوت، حاول مجدداً.';
+              return;
+            }
+            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            const url = URL.createObjectURL(blob);
+            statusEl.className = 'hard-status good';
+            statusEl.innerHTML = 'تم التسجيل — <button type="button" class="text-link" id="pb-' + key + '">اسمع صوتك وقارنه</button>';
+            const pb = document.getElementById('pb-' + key);
+            if (pb) pb.addEventListener('click', () => new Audio(url).play());
+          };
+          rec.start();
+          setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 3200);
+        }).catch(() => {
+          speakBtn.classList.remove('mic-listening');
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = currentLang === 'en' ? 'Please allow microphone access.' : 'يرجى السماح بالوصول إلى الميكروفون من إعدادات المتصفح.';
+        });
+      };
+
+      speakBtn.addEventListener('click', () => {
+        if (window.__activeSR) {
+          try { window.__activeSR.abort(); } catch {}
+          window.__activeSR = null;
+          document.querySelectorAll('.mic-listening').forEach(el => el.classList.remove('mic-listening'));
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { startLocalRecorder(); return; }
+
+        const rec = new SR();
+        window.__activeSR = rec;
+        rec.lang = 'ar-SA';
+        rec.interimResults = false;
+        rec.maxAlternatives = 3;
+        let settled = false;
+        speakBtn.classList.add('mic-listening');
+        statusEl.className = 'hard-status';
+        statusEl.textContent = currentLang === 'en' ? 'Listening... Pronounce the word now' : 'أستمع إليك... انطق الكلمة الآن';
+
+        rec.onresult = (event) => {
+          settled = true;
+          speakBtn.classList.remove('mic-listening');
+          window.__activeSR = null;
+          const transcripts = [...event.results[0]].map(r => normUthmani(r.transcript));
+          const targets = [
+            normUthmani(item.word),
+            ...(item.match || []).map(normUthmani),
+          ].filter(Boolean);
+          const hit = transcripts.some(tr => targets.some(tg => wordSimilarity(tr, tg) >= 65 || tr.includes(tg) || (tg.includes(tr) && tr.length >= 2)));
+          if (hit) {
+            statusEl.className = 'hard-status good';
+            statusEl.textContent = currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! نُطق سليم.';
+            celebrate();
+          } else {
+            statusEl.className = 'hard-status retry';
+            statusEl.textContent = currentLang === 'en'
+              ? `Heard "${transcripts[0]}" — Incorrect, repeat after listening`
+              : `سمعتُ «${transcripts[0] || '...'}» — خطأ، كرر بعد الاستماع`;
+            playHardWord(item, playBtn, null);
+          }
+        };
+        rec.onerror = (ev) => {
+          settled = true;
+          speakBtn.classList.remove('mic-listening');
+          window.__activeSR = null;
+          if (['network', 'service-not-allowed', 'not-allowed', 'audio-capture'].includes(ev.error)) {
+            startLocalRecorder();
+          } else {
+            statusEl.className = 'hard-status retry';
+            statusEl.textContent = currentLang === 'en' ? 'No speech detected. Tap again and speak closer.' : 'لم أسمع صوتاً، اضغط مجدداً وانطق بوضوح.';
+          }
+        };
+        rec.onend = () => {
+          speakBtn.classList.remove('mic-listening');
+          if (window.__activeSR === rec) window.__activeSR = null;
+          if (!settled) {
+            statusEl.className = 'hard-status retry';
+            statusEl.textContent = currentLang === 'en' ? 'No speech detected. Try again.' : 'انتهى الوقت دون صوت، حاول مجدداً.';
+          }
+        };
+        try { rec.start(); } catch {
+          speakBtn.classList.remove('mic-listening');
+          window.__activeSR = null;
+          startLocalRecorder();
+        }
+      });
+    });
+  };
+
+  $('#reciter-select')?.addEventListener('change', (e) => {
+    selectedReciter = e.target.value;
+    try { localStorage.setItem('sanabil-reciter', selectedReciter); } catch {}
+  });
+  searchInput.addEventListener('input', () => {
+    query = searchInput.value;
+    renderList();
+  });
+  renderList();
+}
+
+const courseViews = createCourseViews({ main, heading, icon, number, sample, audioOptions, stopSample, updateProgress });
+const renderers = { ...courseViews, letters: letterLesson, vowels: vowelLesson, traits: traitsLesson, tajweed: tajweedLesson, surahs: surahLesson, quiz, sources, guide, lesson: bookLesson, hard: hardWords };
+
+let currentHash = (typeof location !== 'undefined' && location.hash) ? location.hash.slice(1) : '';
+function navigateTo(hashString, focus = true) {
+  currentHash = hashString || '';
+  try {
+    if (typeof history !== 'undefined' && history.replaceState) {
+      history.replaceState(null, '', '#' + currentHash);
+    } else {
+      location.hash = currentHash;
+    }
+  } catch {}
+  render(focus);
+}
+
+function render(focus = false) {
+  dispose();
+  dispose = () => {};
+  stopSample();
+  const [hash, selection] = currentHash.split(':');
+  const route = Object.hasOwn(titles, hash) ? hash : 'home';
+  const study = ['guide','lesson','letters','traits','vowels','tajweed','levels','drill'];
+  if (route !== 'classroom') {
+    main.classList.remove('board-expanded');
+    if (document.fullscreenElement === main) document.exitFullscreen().catch(() => {});
+  }
+  main.scrollTop = 0;
+  document.querySelectorAll('[data-nav]').forEach(link => {
+    const mobileCourse = link.closest('.mobile-nav') && link.dataset.nav === 'guide' && study.includes(route);
+    const relatedCourse = link.dataset.nav === 'levels' && route === 'drill';
+    if (link.dataset.nav === route || mobileCourse || relatedCourse) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  $('#location').textContent = titles[route];
+  const activeTitle = route === 'lesson' ? bookLessons.find(lesson => lesson.id === selection)?.title ?? titles.guide
+    : route === 'drill' ? resolveDrill(selection)?.title ?? titles.levels : titles[route];
+  document.title = `${activeTitle} | سنابل القرآن`;
+  if (route === 'home') main.innerHTML = home();
+  else {
+    const disposeView = renderers[route](selection);
+    if (disposeView) dispose = disposeView;
+  }
+  bindCompletion(route);
+  if (focus) {
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+document.querySelectorAll('[data-icon]').forEach(holder => { holder.innerHTML = icon(holder.dataset.icon); });
+const dialog = $('#progress-dialog');
+$('#show-progress').addEventListener('click', () => dialog.showModal());
+$('#close-progress').addEventListener('click', () => dialog.close());
+window.addEventListener('hashchange', () => {
+  if (location.hash !== '#content') {
+    currentHash = location.hash.slice(1);
+    render(true);
+  }
+});
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) return;
+  const href = link.getAttribute('href');
+  if (!href || href === '#content') return;
+  event.preventDefault();
+  navigateTo(href.slice(1), true);
+});
+try { applyTheme(localStorage.getItem(themeKey) || 'light'); } catch { applyTheme('light'); }
+applyLanguage(currentLang);
+$('#theme-toggle')?.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(nextTheme);
+});
+$('#lang-toggle')?.addEventListener('click', () => {
+  applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
+  render();
+});
+render();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+main.addEventListener('click', async (event) => {
+  const button = event.target.closest('#save-offline');
+  if (!button) return;
+  const status = $('#offline-status');
+  const show = (text) => { status.textContent = text; };
+  if (!('serviceWorker' in navigator)) {
+    show('حفظ الدروس غير متاح في هذا المتصفح.');
+    return;
+  }
+  button.disabled = true;
+  show('جارٍ تجهيز الدروس للحفظ…');
+  try {
+    const registration = await navigator.serviceWorker.register('sw.js');
+    const { active } = registration.active ? registration : await navigator.serviceWorker.ready;
+    if (!active) throw new Error('Service worker unavailable');
+    const files = [
+      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
+      'hero.webp', 'amiri.woff2', 'tajawal.woff2', 'tajawal-bold.woff2',
+      'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+      ...Object.values(letterAudio), ...Object.values(verseAudio),
+      ...Object.keys(chapterAudio).filter(key => chapterAudio[key]).map(key => `audio/${key}.mp3`),
+    ];
+    const channel = new MessageChannel();
+    let timer;
+    const finish = () => { clearTimeout(timer); channel.port1.close(); button.disabled = false; };
+    channel.port1.onmessage = ({ data }) => {
+      if (data.saved) {
+        show('حُفظت الدروس والمقاطع المتاحة دون إنترنت على هذا الجهاز.');
+        finish();
+      } else if (data.failed) {
+        show('تعذّر إكمال الحفظ. حاول مجددًا، وستتابع المقاطع المتبقية.');
+        finish();
+      } else {
+        show(`حُفظ ${number(data.completed)} من ${number(data.total)} ملفًا.`);
+      }
+    };
+    timer = setTimeout(() => { show('تأخّر الحفظ. تحقّق من الاتصال وحاول مرة أخرى.'); finish(); }, 180000);
+    active.postMessage({ type: 'save-lessons', files }, [channel.port2]);
+  } catch {
+    show('تعذّر تجهيز الحفظ في هذا المتصفح.');
+    button.disabled = false;
+  }
+});

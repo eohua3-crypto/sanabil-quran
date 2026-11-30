@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#5d36b3">
+  <meta name="description" content="مسار تفاعلي لتعلّم مخارج الحروف والتجويد مع دروس من المختصر المفيد وتدريب مسموع على السور القصيرة.">
+  <title>سنابل القرآن | تعلّم التلاوة للأطفال</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#content" data-i18n="skip">تخطَّ إلى المحتوى</a>
+  <aside class="sidebar" aria-label="القائمة الرئيسية">
+    <a href="#home" class="brand"><span class="brand-logo" data-icon="book"></span><span><span data-i18n="brandTitle">سنابل القرآن</span><small data-i18n="brandSub">تعلّم التلاوة للأطفال</small></span></a>
+    <nav aria-label="أقسام التطبيق">
+      <a href="#home" data-nav="home"><span data-icon="home"></span> <span data-i18n="navHome">الرئيسية</span></a>
+      <a href="#guide" data-nav="guide"><span data-icon="library"></span> <span data-i18n="navGuide">المنهج والدروس</span></a>
+      <span class="nav-label" data-i18n="navLearnLabel">التعلّم</span>
+      <a href="#levels" data-nav="levels"><span data-icon="feather"></span> <span data-i18n="navLevels">مسارات التعلّم</span></a>
+      <a href="#letters" data-nav="letters"><span class="nav-letter" aria-hidden="true">أ</span> <span data-i18n="navLetters">مخارج الحروف</span></a>
+      <a href="#traits" data-nav="traits"><span data-icon="sound"></span> <span data-i18n="navTraits">صفات الحروف</span></a>
+      <a href="#vowels" data-nav="vowels"><span data-icon="feather"></span> <span data-i18n="navVowels">الحركات والضبط</span></a>
+      <a href="#tajweed" data-nav="tajweed"><span data-icon="sparkles"></span> <span data-i18n="navTajweed">أحكام التلاوة</span></a>
+      <span class="nav-label" data-i18n="navPracticeLabel">التطبيق</span>
+      <a href="#surahs" data-nav="surahs"><span data-icon="headphones"></span> <span data-i18n="navSurahs">تلاوة السور</span></a>
+      <a href="#quiz" data-nav="quiz"><span data-icon="puzzle"></span> <span data-i18n="navQuiz">الاختبارات</span></a>
+      <a href="#hard" data-nav="hard"><span data-icon="mic"></span> <span data-i18n="navHard">كلمات صعبة النطق</span></a>
+      <a href="#classroom" data-nav="classroom"><span data-icon="screen"></span> <span data-i18n="navClassroom">وضع الصف</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <a href="#sources" data-nav="sources"><span data-icon="library"></span> <span data-i18n="navSources">المصادر</span></a>
+      <div class="credit" data-i18n="institute">معهد القرآن الكريم طوز خورماتو</div>
+    </div>
+  </aside>
+  <div class="shell">
+    <header class="topbar">
+      <div class="location"><span data-icon="grid"></span><span id="location">الرئيسية</span></div>
+      <div class="topbar-actions">
+        <button class="utility-button" id="lang-toggle" type="button" aria-label="Switch language">EN</button>
+        <button class="utility-button" id="theme-toggle" type="button" aria-label="تبديل الوضع الليلي" title="الوضع الليلي"><span data-icon="moon"></span></button>
+        <button class="progress-button" id="show-progress" type="button">
+          <span class="progress-star" data-icon="star"></span>
+          <span data-i18n="myProgress">تقدّمي</span>
+          <strong id="progress-number">٠ من ٥</strong>
+          <span class="streak-pill" id="streak-pill" title="أيام المتابعة">🔥 <b id="streak-count">١</b></span>
+        </button>
+      </div>
+    </header>
+    <main id="content" tabindex="-1"></main>
+  </div>
+
+  <nav class="mobile-nav" aria-label="تنقّل التطبيق">
+    <a href="#home" data-nav="home"><span data-icon="home"></span><span data-i18n="mHome">الرئيسية</span></a>
+    <a href="#guide" data-nav="guide"><span data-icon="library"></span><span data-i18n="mGuide">الدروس</span></a>
+    <a href="#surahs" data-nav="surahs"><span data-icon="headphones"></span><span data-i18n="mSurahs">التلاوة</span></a>
+    <a href="#quiz" data-nav="quiz"><span data-icon="puzzle"></span><span data-i18n="mQuiz">الاختبارات</span></a>
+    <a href="#sources" data-nav="sources"><span data-icon="book"></span><span data-i18n="mSources">المراجع</span></a>
+  </nav>
+  <dialog id="progress-dialog" aria-labelledby="progress-title">
+    <div class="dialog-head"><h2 id="progress-title" data-i18n="progressTitle">تقدّمي في الدروس</h2><button class="icon-button" id="close-progress" aria-label="إغلاق" data-icon="close"></button></div>
+    <div id="progress-detail"></div>
+  </dialog>
+  <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+</body>
+</html>

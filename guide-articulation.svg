@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" role="img" aria-labelledby="title desc">
+  <title id="title">مخارج الشفتين والخيشوم</title>
+  <desc>رسم توضيحي حديث يبيّن مخرج الباء والميم بانطباق الشفتين، ومخرج الواو باستدارتهما، والغنة المصاحبة من الخيشوم</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9f6ff"/>
+      <stop offset="100%" stop-color="#f0e8ff"/>
+    </linearGradient>
+    <linearGradient id="headGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e9dcff"/>
+      <stop offset="100%" stop-color="#d7c2fc"/>
+    </linearGradient>
+    <marker id="arrowMint" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#24644c"/>
+    </marker>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#c97a16"/>
+    </marker>
+  </defs>
+
+  <rect width="820" height="340" rx="22" fill="url(#bgGrad)"/>
+
+  <!-- Card 1: الباء (انطباق الشفتين) -->
+  <g transform="translate(556, 24)">
+    <rect width="236" height="292" rx="18" fill="#ffffff" stroke="#e4d6f8" stroke-width="2"/>
+    <text x="118" y="34" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="20" font-weight="900" fill="#4c2b8a">مخرج الباء (ب)</text>
+    <text x="118" y="57" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6b5a81">بانطباق الشفتين معًا</text>
+
+    <!-- Stylized side profile -->
+    <g transform="translate(42, 76)">
+      <!-- Head silhouette -->
+      <path d="M 110 12 C 62 12, 34 38, 30 78 L 16 102 C 13 107, 17 112, 24 114 L 30 116 L 26 130 L 32 135 L 26 146 C 28 158, 42 164, 58 164 L 68 188 L 122 188 L 122 12 Z" fill="url(#headGrad)" stroke="#7c56c4" stroke-width="2"/>
+      <!-- Oral cavity -->
+      <path d="M 38 118 C 58 110, 88 112, 98 130 C 102 142, 98 166, 95 182 L 74 182 C 74 162, 66 148, 38 142 Z" fill="#fff7fc" stroke="#b99ae8" stroke-width="1.5"/>
+      <!-- Tongue resting -->
+      <path d="M 44 140 C 62 130, 84 132, 90 154 L 74 156 C 62 146, 52 144, 44 140 Z" fill="#f7b2c4"/>
+      <!-- Closed lips highlight -->
+      <circle cx="30" cy="132" r="9" fill="#5c36ad" opacity="0.22"/>
+      <circle cx="30" cy="132" r="5" fill="#5c36ad"/>
+      <text x="118" y="206" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13" font-weight="800" fill="#5c36ad">انطباق الشفتين بقوة</text>
+    </g>
+  </g>
+
+  <!-- Card 2: الواو (استدارة الشفتين) -->
+  <g transform="translate(292, 24)">
+    <rect width="236" height="292" rx="18" fill="#ffffff" stroke="#e4d6f8" stroke-width="2"/>
+    <text x="118" y="34" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="20" font-weight="900" fill="#875610">مخرج الواو (و)</text>
+    <text x="118" y="57" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#6b5a81">باستدارة الشفتين وفرجة</text>
+
+    <g transform="translate(42, 76)">
+      <path d="M 110 12 C 62 12, 34 38, 30 78 L 16 102 C 13 107, 17 112, 24 114 L 30 116 L 23 125 L 23 142 L 28 148 C 30 160, 44 164, 58 164 L 68 188 L 122 188 L 122 12 Z" fill="url(#headGrad)" stroke="#7c56c4" stroke-width="2"/>
+      <path d="M 30 126 C 56 112, 88 114, 98 132 C 102 144, 98 166, 95 182 L 74 182 C 74 162, 64 148, 30 140 Z" fill="#fff7fc" stroke="#b99ae8" stroke-width="1.5"/>
+      <!-- Tongue raised slightly at back -->
+      <path d="M 42 142 C 62 124, 86 122, 92 152 L 74 156 C 64 146, 54 146, 42 142 Z" fill="#f7b2c4"/>
+      <!-- Open rounded lips + airflow -->
+      <ellipse cx="24" cy="133" rx="6" ry="9" fill="none" stroke="#c97a16" stroke-width="3"/>
+      <path d="M 38 133 L 10 133" stroke="#c97a16" stroke-width="2.2" stroke-dasharray="3 2" marker-end="url(#arrowGold)"/>
+      <text x="118" y="206" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13" font-weight="800" fill="#875610">انضمام مع بقاء فرجة</text>
+    </g>
+  </g>
+
+  <!-- Card 3: الميم والخيشوم (الغنة) -->
+  <g transform="translate(28, 24)">
+    <rect width="236" height="292" rx="18" fill="#ffffff" stroke="#c7ebd8" stroke-width="2"/>
+    <text x="118" y="34" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="20" font-weight="900" fill="#24644c">الميم والخيشوم (م)</text>
+    <text x="118" y="57" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#466b5c">انطباق الشفتين + غنّة من الأنف</text>
+
+    <g transform="translate(42, 76)">
+      <path d="M 110 12 C 62 12, 34 38, 30 78 L 16 102 C 13 107, 17 112, 24 114 L 30 116 L 26 130 L 32 135 L 26 146 C 28 158, 42 164, 58 164 L 68 188 L 122 188 L 122 12 Z" fill="url(#headGrad)" stroke="#7c56c4" stroke-width="2"/>
+      <!-- Nasal passage (Khayshoom) highlighted in mint -->
+      <path d="M 28 106 C 48 86, 86 84, 102 108 C 106 116, 104 128, 100 138 L 90 138 C 92 124, 90 112, 82 106 C 68 98, 46 100, 32 110 Z" fill="#dff5e9" stroke="#24644c" stroke-width="1.8"/>
+      <!-- Oral cavity -->
+      <path d="M 38 122 C 58 116, 84 120, 92 138 L 92 182 L 74 182 C 74 162, 66 148, 38 142 Z" fill="#fff7fc" stroke="#b99ae8" stroke-width="1.5"/>
+      <!-- Closed lips -->
+      <circle cx="30" cy="132" r="5" fill="#5c36ad"/>
+      <!-- Ghunnah nasal airflow arrows -->
+      <path d="M 94 126 C 90 104, 62 96, 26 105" fill="none" stroke="#24644c" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#arrowMint)"/>
+      <text x="118" y="206" text-anchor="middle" font-family="Tajawal, Arial, sans-serif" font-size="13" font-weight="800" fill="#24644c">خروج صوت الغنّة من الخيشوم</text>
+    </g>
+  </g>
+</svg>
