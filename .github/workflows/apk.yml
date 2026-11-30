@@ -23,6 +23,7 @@ jobs:
           npm init -y
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap init "سنابل القرآن" com.sanabil.quran --web-dir www
+          node -e "const f='capacitor.config.json';const c=require('./'+f);c.server={url:'https://sanabil-quran.vercel.app',cleartext:false};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
           npx cap sync android
       - name: Build debug APK
