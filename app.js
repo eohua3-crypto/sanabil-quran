@@ -1005,13 +1005,13 @@ function normalizeArabic(text) {
 const verseWordsCache = new Map();
 const reciterAyahCache = new Map();
 const reciters = [
-  { id: '7', name: 'الشيخ مشاري العفاسي', enName: 'Mishary Alafasy' },
   { id: '6', name: 'الشيخ محمود الحصري', enName: 'Mahmoud Al-Husary' },
   { id: '9', name: 'الشيخ محمد المنشاوي', enName: 'Muhammad Al-Minshawi' },
   { id: '2', name: 'الشيخ عبد الباسط عبد الصمد', enName: 'Abdul Basit' },
 ];
-let selectedReciter = '7';
-try { selectedReciter = localStorage.getItem('sanabil-reciter') || '7'; } catch {}
+let selectedReciter = '6';
+try { selectedReciter = localStorage.getItem('sanabil-reciter') || '6'; } catch {}
+if (!reciters.some(r => r.id === selectedReciter)) selectedReciter = '6';
 
 async function getVerseWords(surah, ayah) {
   const key = `${surah}:${ayah}`;
@@ -1304,7 +1304,11 @@ function nativeSpeechListener(P) {
 }
 
 function createSpeechListener() {
-  const native = window.Capacitor?.Plugins?.SpeechRecognition;
+  const cap = window.Capacitor;
+  let native = null;
+  try {
+    if (cap?.isNativePlatform?.()) native = cap.Plugins?.SpeechRecognition || cap.registerPlugin?.('SpeechRecognition') || null;
+  } catch {}
   if (native) return nativeSpeechListener(native);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   return SR ? webSpeechListener(SR) : null;
@@ -1492,7 +1496,11 @@ function hardWords(selection) {
         stopActiveHardWord();
         stopSample();
         listener = createSpeechListener();
-        if (!listener) { startLocalRecorder(); return; }
+        if (!listener) {
+          startLocalRecorder();
+          statusEl.textContent = currentLang === 'en' ? 'Speech check is not available on this device; recording only.' : 'التحقق التلقائي غير متاح على هذا الجهاز، سيُسجَّل صوتك فقط.';
+          return;
+        }
         statusEl.className = 'hard-status';
         statusEl.textContent = currentLang === 'en' ? 'Listening... recite, then tap again to check' : 'أستمع إليك... اقرأ، ثم اضغط مرة أخرى للتحقق';
         setListening(true);
@@ -1504,10 +1512,11 @@ function hardWords(selection) {
             window.__activeStop = null;
             evaluate(await listener.stop());
           });
-        } catch {
+        } catch (e) {
           setListening(false);
           window.__activeStop = null;
-          startLocalRecorder();
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = currentLang === 'en' ? 'Could not start speech recognition. Allow the microphone and the Google app, then retry.' : 'تعذّر تشغيل التعرف على الصوت. تأكد من السماح للميكروفون ووجود تطبيق Google ثم أعد المحاولة.';
         }
       });
     });
