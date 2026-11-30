@@ -26,7 +26,7 @@ jobs:
           node -e "const f='capacitor.config.json';const c=require('./'+f);c.server={url:'https://sanabil-quran.vercel.app',cleartext:false};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n</manifest>#' $M
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>\n</manifest>#' $M
           npx cap sync android
       - name: Build debug APK
         run: |

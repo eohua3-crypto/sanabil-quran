@@ -659,6 +659,16 @@ function surahLesson() {
       <div id="surah-detail"></div>
       ${completion('surahs')}
     </section>
+
+    <section class="panel" id="full-quran">
+      <h2>القرآن كاملًا</h2>
+      <p>اختر القارئ والسورة واستمع إلى التلاوة كاملة. تحتاج هذه التلاوة إلى اتصال بالإنترنت.</p>
+      <p><label for="fq-reciter">القارئ</label> <select class="chip" id="fq-reciter"><option value="https://server7.mp3quran.net/basit/">عبد الباسط عبد الصمد</option><option value="https://server10.mp3quran.net/minsh/">محمد صديق المنشاوي</option></select>
+      <label for="fq-surah">السورة</label> <select class="chip" id="fq-surah">${FULL_QURAN_SURAHS.map((n, i) => `<option value="${i + 1}">${number(i + 1)}. ${n}</option>`).join('')}</select></p>
+      <audio id="fq-audio" aria-label="تلاوة السورة كاملة" controls preload="none"></audio>
+      <p><label for="fq-speed">سرعة التلاوة</label> <select class="chip" id="fq-speed"><option value="1">عادية</option><option value="0.85">أبطأ قليلًا</option></select></p>
+      <p id="fq-error" role="status" hidden>تعذّر تشغيل التلاوة. تحقّق من اتصال الإنترنت.</p>
+    </section>
     <section class="panel">
       <h2>سجّل تلاوتك</h2>
       <p>استمع إلى تسجيلك وقارن قراءتك بتلاوة القارئ. يبقى التسجيل على جهازك حتى تغادر الدرس.</p>
@@ -703,7 +713,34 @@ function surahLesson() {
       player.addEventListener('play', () => { stopSample(); $('#recording').pause(); });
     }
   });
-  dispose = bindRecorder();
+  const fqAudio = $('#fq-audio');
+  const fqLoad = () => {
+    fqAudio.pause();
+    const n = String($('#fq-surah').value).padStart(3, '0');
+    fqAudio.src = `${$('#fq-reciter').value}${n}.mp3`;
+    fqAudio.playbackRate = Number($('#fq-speed').value);
+    $('#fq-error').hidden = true;
+  };
+  $('#fq-reciter').addEventListener('change', fqLoad);
+  $('#fq-surah').addEventListener('change', fqLoad);
+  $('#fq-speed').addEventListener('change', (event) => { fqAudio.playbackRate = Number(event.currentTarget.value); });
+  fqAudio.addEventListener('error', () => { $('#fq-error').hidden = false; });
+  fqAudio.addEventListener('play', () => { stopSample(); $('#recitation')?.pause(); });
+  fqLoad();
+  const disposeRecorder = bindRecorder();
+  dispose = () => { fqAudio.pause(); disposeRecorder(); };
+}
+
+const FULL_QURAN_SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+
+async function ensureMicPermission() {
+  try {
+    const cap = window.Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      const P = cap.Plugins?.SpeechRecognition || cap.registerPlugin?.('SpeechRecognition');
+      if (P?.requestPermissions) await P.requestPermissions();
+    }
+  } catch {}
 }
 
 function bindRecorder() {
@@ -739,6 +776,7 @@ function bindRecorder() {
     start.disabled = true;
     status.textContent = 'اسمح للمتصفح باستعمال الميكروفون للبدء.';
     try {
+      await ensureMicPermission();
       const input = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!active) {
         input.getTracks().forEach(track => track.stop());
@@ -769,11 +807,11 @@ function bindRecorder() {
       timer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 60000);
       stop.disabled = false;
       status.textContent = 'جارٍ التسجيل. اقرأ الآن، ثم أوقف التسجيل عند الانتهاء.';
-    } catch {
+    } catch (err) {
       resetStream();
       if (!active) return;
       start.disabled = false;
-      status.textContent = 'تعذّر تشغيل الميكروفون. تحقّق من إذن الوصول واتصال الميكروفون.';
+      status.textContent = `تعذّر تشغيل الميكروفون. تحقّق من إذن الوصول واتصال الميكروفون. (${err?.name || 'خطأ'})`;
     }
   });
   stop.addEventListener('click', () => {
@@ -1416,7 +1454,7 @@ function hardWords(selection) {
         statusEl.className = 'hard-status';
         statusEl.textContent = currentLang === 'en' ? 'Recording (3s)... Speak now' : 'جارٍ التسجيل (٣ ثوانٍ)... انطق الآن';
         speakBtn.classList.add('mic-listening');
-        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        ensureMicPermission().then(() => navigator.mediaDevices.getUserMedia({ audio: true })).then(stream => {
           const rec = new MediaRecorder(stream);
           window.__activeRecorder = rec;
           const chunks = [];
