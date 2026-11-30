@@ -1,0 +1,27 @@
+name: Fetch ayah audio
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download ayah recitations
+        run: |
+          mkdir -p audio/ayah
+          grep -o 'audio/ayah/[0-9]*\.mp3' audio-index.js | sort -u | while read p; do
+            f=$(basename "$p")
+            [ -s "audio/ayah/$f" ] && continue
+            curl -fsSL --retry 3 -o "audio/ayah/$f" "https://everyayah.com/data/Husary_128kbps/$f" || { echo "FAILED $f"; rm -f "audio/ayah/$f"; }
+          done
+          echo "downloaded: $(ls audio/ayah | wc -l)"
+          du -sh audio
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add audio
+          git commit -m "Add ayah audio (Husary) from everyayah.com" || echo "nothing to commit"
+          git push
