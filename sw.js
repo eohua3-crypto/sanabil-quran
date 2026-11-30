@@ -1,4 +1,4 @@
-const cacheName = 'sanabil-offline-v10';
+const cacheName = 'sanabil-offline-v11';
 const cachePrefix = 'sanabil-offline-';
 const readyUrl = new URL('course-ready', self.registration.scope).href;
 const withinApp = url => url.startsWith(self.registration.scope);
@@ -25,6 +25,7 @@ self.addEventListener('message', (event) => {
           const url = files[cursor++];
           if (!(await cache.match(url))) {
             const response = await fetch(url, { cache: 'reload' });
+            if (response.status === 404 || response.status === 403) { completed += 1; continue; }
             if (!response.ok || response.redirected) throw new Error('Asset unavailable');
             const type = response.headers.get('Content-Type') || '';
             const path = new URL(url).pathname;
@@ -76,7 +77,7 @@ self.addEventListener('fetch', event => {
       if (direct) return direct;
       const hasCurrent = await cache.match(readyUrl);
       if (hasCurrent) return cache.match(url);
-      for (const oldCache of ['sanabil-offline-v9', 'sanabil-offline-v8', 'sanabil-offline-v7', 'sanabil-offline-v6', 'sanabil-offline-v5', 'sanabil-offline-v4', 'sanabil-offline-v3']) {
+      for (const oldCache of ['sanabil-offline-v10', 'sanabil-offline-v9', 'sanabil-offline-v8', 'sanabil-offline-v7', 'sanabil-offline-v6', 'sanabil-offline-v5', 'sanabil-offline-v4', 'sanabil-offline-v3']) {
         if (await caches.match(readyUrl, { cacheName })) return caches.match(url, { cacheName });
       }
       return caches.match(url, { cacheName: 'sanabil-offline-v2' });

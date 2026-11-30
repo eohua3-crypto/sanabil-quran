@@ -1576,6 +1576,22 @@ function render(focus = false) {
     const disposeView = renderers[route](selection);
     if (disposeView) dispose = disposeView;
   }
+  if (['letters', 'vowels', 'traits', 'tajweed', 'lesson', 'drill'].includes(route) && !$('#start-record')) {
+    main.insertAdjacentHTML('beforeend', `
+    <section class="panel record-panel">
+      <h2>سجّل صوتك</h2>
+      <p>اقرأ ما تعلّمته ثم استمع إلى تسجيلك وقارنه بالأصل. يبقى التسجيل على جهازك حتى تغادر الدرس.</p>
+      <div id="record-controls" class="actions">
+        <button id="start-record" type="button" class="btn secondary">${icon('mic')} ابدأ التسجيل</button>
+        <button id="stop-record" type="button" class="btn secondary" disabled>أوقف التسجيل</button>
+      </div>
+      <p id="record-status" class="record-status" role="status"></p>
+      <audio id="recording" aria-label="تسجيل صوتك" controls hidden></audio>
+    </section>`);
+    const disposeRecorder = bindRecorder();
+    const disposeView = dispose;
+    dispose = () => { disposeRecorder(); disposeView(); };
+  }
   bindCompletion(route);
   if (focus) {
     main.focus({ preventScroll: true });
