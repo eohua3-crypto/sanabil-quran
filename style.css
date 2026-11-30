@@ -105,6 +105,7 @@ dialog::backdrop{background:#25133f70}
 dialog ul{list-style:none;padding:0;margin:12px 0 0}
 dialog li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--border);padding:11px 0}
 @media(max-width:1200px){.card{padding:14px}.cards{gap:11px}}
+@media(max-width:1020px){.sidebar nav,.sidebar-bottom{min-width:0}.sidebar nav a,.sidebar-bottom a{gap:9px;padding-inline:10px;white-space:normal;line-height:1.3}}
 @media(max-width:1020px){:root{--nav:203px}.sidebar{padding-inline:13px}.brand{font-size:1.13rem}.brand small{font-size:.8rem}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{min-height:182px}}
 @media(max-width:740px){.sidebar{position:static;width:auto;border-inline-end:0;border-bottom:1px solid var(--border);padding:12px 15px;display:block}.brand{margin:0 0 10px}.brand-logo{width:39px;height:39px}.sidebar nav{display:flex;overflow:auto;padding:3px 2px 5px}.sidebar nav a{padding:5px 9px;min-height:40px;gap:6px;font-size:.93rem}.sidebar nav svg{display:none}.sidebar-bottom{display:none}.shell{margin:0}.topbar{min-height:58px}.hero{min-height:295px}.hero-copy{padding:22px 16px}.hero-visual{min-height:245px}main{padding-top:18px}}
 @media(max-width:480px){.hero{grid-template-columns:1fr}.hero-visual{grid-row:1;height:auto;min-height:0}.hero-visual img{height:190px;object-position:center}.hero-copy{padding:19px}.hero h1{font-size:2.37rem}.quiz-strip{flex-wrap:wrap}.quiz-strip .btn{margin-inline-start:0}.pair-grid,.quiz-options{grid-template-columns:1fr}.section-heading{margin-top:25px}.card{min-height:195px}}

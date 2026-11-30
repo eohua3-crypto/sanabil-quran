@@ -1037,7 +1037,7 @@ async function getReciterAyah(reciterId, surah, ayah) {
 
 function normUthmani(text) {
   return String(text || '')
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
@@ -1057,80 +1057,138 @@ function wordSimilarity(a, b) {
   return 0;
 }
 
+// Letter-only keys: drop Quranic signs, unify alif / ya / ta-marbuta / hamza-carrier forms, drop hamza.
+const quranSignsPattern = /[ؐ-ًؚ-ٟـۖ-ۭ]/g;
+const weakLettersPattern = /[اوي]/g;
+function letterKey(text) {
+  return String(text || '')
+    .replace(/ٰ/g, 'ا')
+    .replace(quranSignsPattern, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ء/g, '')
+    .replace(/[^ء-ي]/g, '');
+}
+function targetWords(text) {
+  return String(text || '').split(/\s+/).map(letterKey).filter(Boolean);
+}
+
+// Returns the verse words an item points to, or [] when the word cannot be identified with certainty.
+// It never falls back to a word by position alone: playing a neighbouring word is worse than playing nothing.
+// The item's own word index only breaks ties when the same word appears more than once in the verse.
 function findMatchingWordPositions(words, item) {
-  const parts = normUthmani(item.word).split(' ').filter(Boolean);
-  const altTargets = (item.match || []).map(m => normUthmani(m).split(' ').filter(Boolean));
+  // Only letter-bearing tokens are counted, so stop signs written as separate tokens do not shift the index.
+  const units = words
+    .map(word => ({ word, key: letterKey(word.text_uthmani) }))
+    .filter(unit => unit.key);
+  const hint = Math.max(0, (Number(item.w) || 1) - 1);
+  const sequences = [item.word, ...(item.match || [])]
+    .map(targetWords)
+    .filter(seq => seq.length);
+  const exactKeys = units.map(unit => unit.key);
+  const looseKeys = exactKeys.map(key => key.replace(weakLettersPattern, ''));
 
-  if (parts.length >= 2) {
-    let bestPair = null, bestScore = 0;
-    for (let i = 0; i < words.length - 1; i++) {
-      const w1 = normUthmani(words[i].text_uthmani);
-      const w2 = normUthmani(words[i + 1].text_uthmani);
-      let sc = wordSimilarity(w1, parts[0]) + wordSimilarity(w2, parts[1]);
-      for (const alt of altTargets) {
-        if (alt.length >= 2) sc = Math.max(sc, wordSimilarity(w1, alt[0]) + wordSimilarity(w2, alt[1]));
+  const windowsOf = (keys, seq) => {
+    const hits = [];
+    for (let i = 0; i + seq.length <= keys.length; i++) {
+      if (seq.every((token, k) => keys[i + k] === token)) hits.push(i);
+    }
+    return hits;
+  };
+  const bestOf = (matcher) => {
+    let best = null;
+    for (const seq of sequences) {
+      for (const start of matcher(seq)) {
+        const candidate = { start, len: seq.length, dist: Math.abs(start - hint) };
+        if (!best || candidate.len > best.len || (candidate.len === best.len && candidate.dist < best.dist)) best = candidate;
       }
-      if (sc > bestScore) { bestScore = sc; bestPair = [words[i], words[i + 1]]; }
     }
-    if (bestPair && bestScore >= 120) return bestPair;
-  }
+    return best;
+  };
 
-  const singleTargets = [parts[0], ...altTargets.map(a => a[0])].filter(Boolean);
-  let bestWord = null, bestScore = 0;
-  for (const w of words) {
-    const nw = normUthmani(w.text_uthmani);
-    for (const t of singleTargets) {
-      const sc = wordSimilarity(nw, t);
-      if (sc > bestScore) { bestScore = sc; bestWord = w; }
-    }
+  // 1) Exact letter match: longest phrase first, then the occurrence closest to the item's word index.
+  let best = bestOf(seq => windowsOf(exactKeys, seq));
+  // 2) Spelling variant (e.g. Uthmani long alif or waw): accept only when the phrase occurs exactly once.
+  if (!best) {
+    best = bestOf(seq => {
+      const loose = seq.map(token => token.replace(weakLettersPattern, ''));
+      if (loose.some(token => !token)) return [];
+      const hits = windowsOf(looseKeys, loose);
+      return hits.length === 1 ? hits : [];
+    });
   }
-  if (bestWord && bestScore >= 60) return [bestWord];
+  return best ? units.slice(best.start, best.start + best.len).map(unit => unit.word) : [];
+}
 
-  const fallback = words[Math.max(0, (item.w || 1) - 1)];
-  return fallback ? [fallback] : [];
+// Only one hard-word recitation plays at a time; starting another one stops the previous.
+let stopActiveHardWord = () => {};
+
+function showNoWordFound(statusEl) {
+  if (!statusEl) return;
+  statusEl.className = 'hard-status retry';
+  statusEl.textContent = currentLang === 'en' ? 'Could not find this word in its verse, so no audio was played.' : 'تعذّر العثور على هذه الكلمة في موضعها من الآية، فلم يُشغَّل أي صوت.';
+}
+
+function setBtnPlaying(btn, on) {
+  if (!btn) return;
+  if (on) {
+    btn.dataset.playing = 'true';
+    if (btn.dataset.label === undefined) btn.dataset.label = btn.innerHTML;
+    btn.textContent = currentLang === 'en' ? '⏹ Stop' : '⏹ إيقاف';
+  } else {
+    delete btn.dataset.playing;
+    if (btn.dataset.label !== undefined) { btn.innerHTML = btn.dataset.label; delete btn.dataset.label; }
+  }
 }
 
 const isTwoWordItem = (item) => Boolean(item.w2 || item.a2 || normUthmani(item.word).includes(' '));
 
 async function playHardWord(item, btn, statusEl) {
-  if (isTwoWordItem(item)) {
-    return playFullAyah(item, btn, statusEl);
-  }
   stopSample();
-  btn.dataset.playing = 'true';
+  stopActiveHardWord();
+  setBtnPlaying(btn, true);
   if (statusEl) { statusEl.className = 'hard-status'; statusEl.textContent = currentLang === 'en' ? 'Loading word audio...' : 'جارٍ تحميل نطق الكلمة...'; }
 
   let stopped = false;
   const audio = new Audio();
   const cleanup = () => {
     stopped = true;
-    delete btn.dataset.playing;
+    setBtnPlaying(btn, false);
     audio.pause();
+    audio.removeAttribute('src');
+    if (stopActiveHardWord === cleanup) stopActiveHardWord = () => {};
   };
+  stopActiveHardWord = cleanup;
   const prevDispose = dispose;
   dispose = () => { cleanup(); prevDispose(); };
 
   try {
     const pad3 = n => String(n).padStart(3, '0');
     let urls = [];
-    if (item.a2 && item.a2 !== item.a) {
-      const parts = normUthmani(item.word).split(' ').filter(Boolean);
-      const [w1List, w2List] = await Promise.all([
-        getVerseWords(item.s, item.a),
-        getVerseWords(item.s2 || item.s, item.a2),
-      ]);
+    const parts = normUthmani(item.word).split(' ').filter(Boolean);
+    if (isTwoWordItem(item) && parts.length >= 2) {
+      const s2 = item.s2 || item.s;
+      const a2 = item.a2 || item.a;
+      const l1 = await getVerseWords(item.s, item.a);
+      const l2 = (s2 === item.s && a2 === item.a) ? l1 : await getVerseWords(s2, a2);
       if (stopped) return;
-      const m1 = findMatchingWordPositions(w1List, { word: parts[0] || item.word, w: item.w, match: [parts[0]] });
-      const m2 = findMatchingWordPositions(w2List, { word: parts[1] || item.word, w: item.w2, match: [parts[1]] });
-      if (m1[0]) urls.push(`${wordAudioBase}${pad3(item.s)}_${pad3(item.a)}_${pad3(m1[0].realIndex)}.mp3`);
-      if (m2[0]) urls.push(`${wordAudioBase}${pad3(item.s2 || item.s)}_${pad3(item.a2)}_${pad3(m2[0].realIndex)}.mp3`);
+      for (let i = 0; i < parts.length; i++) {
+        const second = i > 0;
+        const hint = second ? (item.w2 || (item.w + i)) : item.w;
+        const m = findMatchingWordPositions(second ? l2 : l1, { word: parts[i], w: hint });
+        if (!m.length) { cleanup(); showNoWordFound(statusEl); return; }
+        urls.push(`${wordAudioBase}${pad3(second ? s2 : item.s)}_${pad3(second ? a2 : item.a)}_${pad3(m[0].realIndex)}.mp3`);
+      }
     } else {
       const words = await getVerseWords(item.s, item.a);
       if (stopped) return;
       const matchedWords = findMatchingWordPositions(words, item);
+      if (!matchedWords.length) { cleanup(); showNoWordFound(statusEl); return; }
       urls = matchedWords.map(w => `${wordAudioBase}${pad3(item.s)}_${pad3(item.a)}_${pad3(w.realIndex)}.mp3`);
     }
-    if (!urls.length) throw new Error('No word audio URL');
 
     let idx = 0;
     const playNext = () => {
@@ -1151,11 +1209,19 @@ async function playHardWord(item, btn, statusEl) {
 
 async function playFullAyah(item, btn, statusEl) {
   stopSample();
-  btn.dataset.playing = 'true';
+  stopActiveHardWord();
+  setBtnPlaying(btn, true);
   if (statusEl) { statusEl.className = 'hard-status'; statusEl.textContent = currentLang === 'en' ? 'Loading ayah...' : 'جارٍ تحميل تلاوة الآية...'; }
   let stopped = false;
   const audio = new Audio();
-  const cleanup = () => { stopped = true; delete btn.dataset.playing; audio.pause(); };
+  const cleanup = () => {
+    stopped = true;
+    setBtnPlaying(btn, false);
+    audio.pause();
+    audio.removeAttribute('src');
+    if (stopActiveHardWord === cleanup) stopActiveHardWord = () => {};
+  };
+  stopActiveHardWord = cleanup;
   const prevDispose = dispose;
   dispose = () => { cleanup(); prevDispose(); };
   try {
@@ -1174,7 +1240,79 @@ async function playFullAyah(item, btn, statusEl) {
   }
 }
 
+// Speech listeners: native Android plugin (inside the APK) or the browser's Web Speech API.
+// Tap once to start listening, tap again to stop and get the transcripts.
+function webSpeechListener(SR) {
+  let rec = null, results = [], interim = '', err = '', ended = true, stopping = false, waiters = [];
+  const collect = () => [...results, ...(interim ? [interim] : [])];
+  return {
+    start(onAutoEnd) {
+      results = []; interim = ''; err = ''; ended = false; stopping = false;
+      rec = new SR();
+      rec.lang = 'ar-SA';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 3;
+      rec.onresult = (e) => {
+        interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) results.push(...[...r].map(a => a.transcript));
+          else interim = r[0]?.transcript || '';
+        }
+      };
+      rec.onerror = (ev) => { err = ev.error || 'error'; };
+      rec.onend = () => {
+        ended = true;
+        const w = waiters; waiters = []; w.forEach(f => f());
+        if (!stopping && onAutoEnd) onAutoEnd();
+      };
+      rec.start();
+    },
+    stop() {
+      return new Promise((resolve) => {
+        const done = () => resolve({ transcripts: collect(), error: err });
+        if (ended) { done(); return; }
+        stopping = true;
+        waiters.push(done);
+        try { rec.stop(); } catch { done(); }
+      });
+    },
+    abort() { stopping = true; try { rec?.abort(); } catch {} },
+  };
+}
+
+function nativeSpeechListener(P) {
+  let matches = [], handle = null, err = '';
+  return {
+    async start(onAutoEnd) {
+      matches = []; err = '';
+      const perm = await P.requestPermissions();
+      if (perm && perm.speechRecognition && perm.speechRecognition !== 'granted') throw new Error('not-allowed');
+      handle = await P.addListener('partialResults', (d) => { if (d?.matches?.length) matches = d.matches; });
+      P.start({ language: 'ar-SA', maxResults: 3, partialResults: true, popup: false })
+        .then((r) => { if (r?.matches?.length) matches = r.matches; })
+        .catch((e) => { err = String(e); });
+    },
+    async stop() {
+      try { await P.stop(); } catch {}
+      try { await handle?.remove(); } catch {}
+      return { transcripts: matches, error: err };
+    },
+    abort() { try { P.stop(); } catch {} try { handle?.remove(); } catch {} },
+  };
+}
+
+function createSpeechListener() {
+  const native = window.Capacitor?.Plugins?.SpeechRecognition;
+  if (native) return nativeSpeechListener(native);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  return SR ? webSpeechListener(SR) : null;
+}
+
 function hardWords(selection) {
+  const prevDisposeSpeech = dispose;
+  dispose = () => { try { window.__activeStop?.(); } catch {} window.__activeStop = null; prevDisposeSpeech(); };
   const activeCat = hardWordCategories.find(c => c.id === selection) || hardWordCategories[0];
   let query = '';
   const allItems = hardWordCategories.flatMap(c => c.subsections.flatMap(sub => sub.items.map(it => ({ ...it, catTitle: c.title, subTitle: sub.title }))));
@@ -1251,10 +1389,12 @@ function hardWords(selection) {
       if (!playBtn || !speakBtn) return;
 
       playBtn.addEventListener('click', () => {
+        if (playBtn.dataset.playing === 'true') { stopActiveHardWord(); return; }
         statusEl.textContent = '';
         playHardWord(item, playBtn, statusEl);
       });
       ayahBtn?.addEventListener('click', () => {
+        if (ayahBtn.dataset.playing === 'true') { stopActiveHardWord(); return; }
         statusEl.textContent = '';
         playFullAyah(item, ayahBtn, statusEl);
       });
@@ -1302,69 +1442,71 @@ function hardWords(selection) {
         });
       };
 
-      speakBtn.addEventListener('click', () => {
-        if (window.__activeSR) {
-          try { window.__activeSR.abort(); } catch {}
-          window.__activeSR = null;
-          document.querySelectorAll('.mic-listening').forEach(el => el.classList.remove('mic-listening'));
+      const speakLabel = speakBtn.innerHTML;
+      let listener = null;
+      let listening = false;
+      const setListening = (on) => {
+        listening = on;
+        speakBtn.classList.toggle('mic-listening', on);
+        speakBtn.innerHTML = on ? (currentLang === 'en' ? '⏹ Done — check' : '⏹ انتهيت — تحقق') : speakLabel;
+      };
+      const evaluate = ({ transcripts, error }) => {
+        const heard = (transcripts || []).map(normUthmani).filter(Boolean);
+        if (!heard.length) {
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = ['not-allowed', 'service-not-allowed'].includes(error)
+            ? (currentLang === 'en' ? 'Please allow microphone access.' : 'يرجى السماح بالوصول إلى الميكروفون.')
+            : (currentLang === 'en' ? 'I heard nothing. Tap, speak clearly, then tap again.' : 'لم أسمع صوتاً. اضغط وانطق بوضوح ثم اضغط مرة أخرى.');
+          return;
         }
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) { startLocalRecorder(); return; }
+        const targets = [normUthmani(item.word), ...(item.match || []).map(normUthmani)].filter(Boolean);
+        const hit = heard.some(tr => targets.some(tg => wordSimilarity(tr, tg) >= 65 || tr.includes(tg) || (tg.includes(tr) && tr.length >= 2)));
+        if (hit) {
+          statusEl.className = 'hard-status good';
+          statusEl.textContent = currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! قراءتك صحيحة.';
+          celebrate();
+        } else {
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = currentLang === 'en'
+            ? `Heard "${heard[0]}" — Incorrect, repeat after listening`
+            : `سمعتُ «${heard[0]}» — قراءتك خطأ، استمع وأعد المحاولة`;
+          playHardWord(item, playBtn, null);
+        }
+      };
+      const abortListening = () => {
+        if (!listening) return;
+        setListening(false);
+        try { listener?.abort(); } catch {}
+      };
 
-        const rec = new SR();
-        window.__activeSR = rec;
-        rec.lang = 'ar-SA';
-        rec.interimResults = false;
-        rec.maxAlternatives = 3;
-        let settled = false;
-        speakBtn.classList.add('mic-listening');
+      speakBtn.addEventListener('click', async () => {
+        if (listening) {
+          setListening(false);
+          statusEl.className = 'hard-status';
+          statusEl.textContent = currentLang === 'en' ? 'Checking...' : 'جارٍ التحقق...';
+          window.__activeStop = null;
+          evaluate(await listener.stop());
+          return;
+        }
+        if (window.__activeStop) { try { window.__activeStop(); } catch {} window.__activeStop = null; }
+        stopActiveHardWord();
+        stopSample();
+        listener = createSpeechListener();
+        if (!listener) { startLocalRecorder(); return; }
         statusEl.className = 'hard-status';
-        statusEl.textContent = currentLang === 'en' ? 'Listening... Pronounce the word now' : 'أستمع إليك... انطق الكلمة الآن';
-
-        rec.onresult = (event) => {
-          settled = true;
-          speakBtn.classList.remove('mic-listening');
-          window.__activeSR = null;
-          const transcripts = [...event.results[0]].map(r => normUthmani(r.transcript));
-          const targets = [
-            normUthmani(item.word),
-            ...(item.match || []).map(normUthmani),
-          ].filter(Boolean);
-          const hit = transcripts.some(tr => targets.some(tg => wordSimilarity(tr, tg) >= 65 || tr.includes(tg) || (tg.includes(tr) && tr.length >= 2)));
-          if (hit) {
-            statusEl.className = 'hard-status good';
-            statusEl.textContent = currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! نُطق سليم.';
-            celebrate();
-          } else {
-            statusEl.className = 'hard-status retry';
-            statusEl.textContent = currentLang === 'en'
-              ? `Heard "${transcripts[0]}" — Incorrect, repeat after listening`
-              : `سمعتُ «${transcripts[0] || '...'}» — خطأ، كرر بعد الاستماع`;
-            playHardWord(item, playBtn, null);
-          }
-        };
-        rec.onerror = (ev) => {
-          settled = true;
-          speakBtn.classList.remove('mic-listening');
-          window.__activeSR = null;
-          if (['network', 'service-not-allowed', 'not-allowed', 'audio-capture'].includes(ev.error)) {
-            startLocalRecorder();
-          } else {
-            statusEl.className = 'hard-status retry';
-            statusEl.textContent = currentLang === 'en' ? 'No speech detected. Tap again and speak closer.' : 'لم أسمع صوتاً، اضغط مجدداً وانطق بوضوح.';
-          }
-        };
-        rec.onend = () => {
-          speakBtn.classList.remove('mic-listening');
-          if (window.__activeSR === rec) window.__activeSR = null;
-          if (!settled) {
-            statusEl.className = 'hard-status retry';
-            statusEl.textContent = currentLang === 'en' ? 'No speech detected. Try again.' : 'انتهى الوقت دون صوت، حاول مجدداً.';
-          }
-        };
-        try { rec.start(); } catch {
-          speakBtn.classList.remove('mic-listening');
-          window.__activeSR = null;
+        statusEl.textContent = currentLang === 'en' ? 'Listening... recite, then tap again to check' : 'أستمع إليك... اقرأ، ثم اضغط مرة أخرى للتحقق';
+        setListening(true);
+        window.__activeStop = abortListening;
+        try {
+          await listener.start(async () => {
+            if (!listening) return;
+            setListening(false);
+            window.__activeStop = null;
+            evaluate(await listener.stop());
+          });
+        } catch {
+          setListening(false);
+          window.__activeStop = null;
           startLocalRecorder();
         }
       });
