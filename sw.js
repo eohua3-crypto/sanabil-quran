@@ -1,4 +1,4 @@
-const cacheName = 'sanabil-offline-v9';
+const cacheName = 'sanabil-offline-v10';
 const cachePrefix = 'sanabil-offline-';
 const readyUrl = new URL('course-ready', self.registration.scope).href;
 const withinApp = url => url.startsWith(self.registration.scope);
@@ -65,16 +65,24 @@ self.addEventListener('fetch', event => {
   const url = request.mode === 'navigate' ? self.registration.scope : request.url;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    const remember = (response) => {
+      try {
+        if (response && response.ok && response.status === 200 && !response.redirected && !request.headers.get('Range')) cache.put(url, response.clone());
+      } catch {}
+      return response;
+    };
     const fallback = async () => {
+      const direct = await cache.match(url);
+      if (direct) return direct;
       const hasCurrent = await cache.match(readyUrl);
       if (hasCurrent) return cache.match(url);
-      for (const oldCache of ['sanabil-offline-v8', 'sanabil-offline-v7', 'sanabil-offline-v6', 'sanabil-offline-v5', 'sanabil-offline-v4', 'sanabil-offline-v3']) {
+      for (const oldCache of ['sanabil-offline-v9', 'sanabil-offline-v8', 'sanabil-offline-v7', 'sanabil-offline-v6', 'sanabil-offline-v5', 'sanabil-offline-v4', 'sanabil-offline-v3']) {
         if (await caches.match(readyUrl, { cacheName })) return caches.match(url, { cacheName });
       }
       return caches.match(url, { cacheName: 'sanabil-offline-v2' });
     };
     if (request.mode === 'navigate') {
-      try { return await fetch(request); } catch { return await fallback() || Response.error(); }
+      try { return remember(await fetch(request)); } catch { return await fallback() || Response.error(); }
     }
     const range = request.headers.get('Range');
     const isAudio = new URL(url).pathname.includes('/audio/');
@@ -82,7 +90,7 @@ self.addEventListener('fetch', event => {
       const saved = await cache.match(url);
       if (saved) return range ? rangedResponse(saved, range) : saved;
     }
-    try { return await fetch(request); } catch {
+    try { return remember(await fetch(request)); } catch {
       const saved = await fallback();
       if (!saved) return Response.error();
       return range ? rangedResponse(saved, range) : saved;
