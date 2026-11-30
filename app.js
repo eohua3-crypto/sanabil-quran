@@ -1043,13 +1043,13 @@ function normalizeArabic(text) {
 const verseWordsCache = new Map();
 const reciterAyahCache = new Map();
 const reciters = [
-  { id: '6', name: 'الشيخ محمود الحصري', enName: 'Mahmoud Al-Husary' },
-  { id: '9', name: 'الشيخ محمد المنشاوي', enName: 'Muhammad Al-Minshawi' },
-  { id: '2', name: 'الشيخ عبد الباسط عبد الصمد', enName: 'Abdul Basit' },
+  { id: 'Minshawy_Murattal_128kbps', name: 'الشيخ محمد صديق المنشاوي', enName: 'Muhammad Al-Minshawi' },
+  { id: 'Abdul_Basit_Murattal_192kbps', name: 'الشيخ عبد الباسط عبد الصمد', enName: 'Abdul Basit' },
+  { id: 'Husary_128kbps', name: 'الشيخ محمود الحصري', enName: 'Mahmoud Al-Husary' },
 ];
-let selectedReciter = '6';
-try { selectedReciter = localStorage.getItem('sanabil-reciter') || '6'; } catch {}
-if (!reciters.some(r => r.id === selectedReciter)) selectedReciter = '6';
+let selectedReciter = reciters[0].id;
+try { selectedReciter = localStorage.getItem('sanabil-reciter') || selectedReciter; } catch {}
+if (!reciters.some(r => r.id === selectedReciter)) selectedReciter = reciters[0].id;
 
 async function getVerseWords(surah, ayah) {
   const key = `${surah}:${ayah}`;
@@ -1064,13 +1064,8 @@ async function getVerseWords(surah, ayah) {
 }
 
 async function getReciterAyah(reciterId, surah, ayah) {
-  const key = `${reciterId}:${surah}:${ayah}`;
-  if (reciterAyahCache.has(key)) return reciterAyahCache.get(key);
-  const res = await fetch(`https://api.quran.com/api/v4/recitations/${reciterId}/by_ayah/${surah}:${ayah}`);
-  const data = await res.json();
-  const file = data?.audio_files?.[0] || null;
-  reciterAyahCache.set(key, file);
-  return file;
+  const pad3 = n => String(n).padStart(3, '0');
+  return { url: `https://everyayah.com/data/${reciterId}/${pad3(surah)}${pad3(ayah)}.mp3` };
 }
 
 function normUthmani(text) {
