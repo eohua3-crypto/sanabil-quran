@@ -758,11 +758,19 @@ function bindRecorder() {
     stream?.getTracks().forEach(track => track.stop());
     stream = undefined;
   };
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'btn secondary';
+  del.id = 'delete-record';
+  del.hidden = true;
+  del.textContent = 'احذف التسجيل';
+  recording.insertAdjacentElement('afterend', del);
   const clearAudio = () => {
     recording.pause();
     recording.removeAttribute('src');
     recording.load();
     recording.hidden = true;
+    del.hidden = true;
     if (url) URL.revokeObjectURL(url);
     url = undefined;
   };
@@ -801,7 +809,8 @@ function bindRecorder() {
         url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
         recording.src = url;
         recording.hidden = false;
-        status.textContent = 'تسجيلك جاهز للاستماع.';
+        del.hidden = false;
+        status.textContent = 'تسجيلك جاهز للاستماع. إن لم يعجبك فاحذفه وسجّل من جديد.';
       });
       recorder.start();
       timer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 60000);
@@ -817,6 +826,10 @@ function bindRecorder() {
   stop.addEventListener('click', () => {
     stop.disabled = true;
     if (recorder?.state === 'recording') recorder.stop();
+  });
+  del.addEventListener('click', () => {
+    clearAudio();
+    status.textContent = 'حُذف التسجيل. يمكنك التسجيل من جديد.';
   });
   return () => {
     active = false;
