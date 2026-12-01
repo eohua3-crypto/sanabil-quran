@@ -1576,13 +1576,15 @@ function hardWords(selection) {
           || (alts || []).some(tr => pronunciationMatches(tr, targets));
         if (hit) {
           statusEl.className = 'hard-status good';
-          statusEl.textContent = (currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! قراءتك صحيحة.') + ` (${normUthmani(heard[0])})`;
-          celebrate();
+          statusEl.textContent = currentLang === 'en'
+            ? `The letters match (heard "${normUthmani(heard[0])}"). Vowel marks cannot be checked automatically: listen to the reciter and compare.`
+            : `الحروف صحيحة (سمعتُ «${normUthmani(heard[0])}»). الحركات لا يمكن فحصها آلياً، فاستمع إلى القارئ وقارن بنفسك.`;
+          playHardWord(item, playBtn, null);
         } else {
           statusEl.className = 'hard-status retry';
           statusEl.textContent = currentLang === 'en'
-            ? `Heard "${normUthmani(heard[0])}" — Incorrect, repeat after listening`
-            : `سمعتُ «${normUthmani(heard[0])}» والمطلوب «${normUthmani(item.word)}» — قراءتك خطأ، استمع وأعد المحاولة`;
+            ? `Heard "${normUthmani(heard[0])}", expected "${normUthmani(item.word)}" — letters differ, listen and retry`
+            : `سمعتُ «${normUthmani(heard[0])}» والمطلوب «${normUthmani(item.word)}» — الحروف مختلفة، استمع وأعد المحاولة`;
           playHardWord(item, playBtn, null);
         }
       };
