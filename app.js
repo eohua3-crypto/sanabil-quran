@@ -6,6 +6,7 @@ import { basicsSections, basicsSource } from './tajweed-basics.js';
 import { ahkamSections, ahkamSource } from './ahkam-details.js';
 import { morePages, moreSource } from './tajweed-more.js';
 import { ruleExamples } from './rule-examples.js';
+import { ruleSubtypes } from './rule-subtypes.js';
 import { letters, lessons, questions, references, surahs, vowels } from './content.js';
 import { decodeTo16k, concatWithGap, distance as voiceDistance, verdict as voiceVerdict } from './voice-compare.js';
 import { letterKeys, letterTraits, places, articulationFamilies, traitPairs, traits, rules, ruleSections, rulePaths, moreSurahs, extraQuestions } from './curriculum.js';
@@ -654,16 +655,20 @@ function tajweedLesson(selection) {
       const audio = title === 'السكت'
         ? sourceLink('https://www.youtube.com/watch?v=Hr6dnb_Dl5s', 'شاهد تطبيق السكت في درس العتبة العباسية')
         : ayahSample(ref);
-      const exs = ruleExamples[`${index}-${i}`] || [];
-      const exList = exs.length ? `<div class="rule-ex">
-          <h3>أمثلة من القرآن (${exs.length})</h3>
-          ${exs.length < 5 ? '<p class="muted">هذا الحكم قليل الورود في رواية حفص، فلا يتّسع لأكثر من هذه الأمثلة.</p>' : ''}
-          <ol class="rule-ex-list">${exs.map(([r, phrase, note, surahName]) => `<li>
+      const exItems = exs => `<ol class="rule-ex-list">${exs.map(([r, phrase, note, surahName]) => `<li>
             <span class="example rule-ex-text">${phrase}</span>
             <span class="rule-ex-ref">سورة ${surahName} · الآية ${r.split(':')[1]}</span>
             <span class="rule-ex-note">${note}</span>
             ${sample(verseAudio[r] || `https://everyayah.com/data/Karim_Mansoori_40kbps/${r.split(':').map(n => n.padStart(3, '0')).join('')}.mp3`, 'اسمع الآية')}
-          </li>`).join('')}</ol></div>` : '';
+          </li>`).join('')}</ol>`;
+      const rare = exs => exs.length > 0 && exs.length < 5 ? '<p class="muted">هذا القسم قليل الورود في رواية حفص، فلا يتّسع لأكثر من هذه الأمثلة.</p>' : '';
+      const subs = ruleSubtypes[`${index}-${i}`];
+      const exs0 = ruleExamples[`${index}-${i}`] || [];
+      const exList = subs ? subs.map(({ t, g, ex }) => `<div class="rule-ex">
+          <h3>${t}${ex.length ? ` (${ex.length})` : ''}</h3><p>${g}</p>
+          ${ex.length ? rare(ex) + exItems(ex) : '<p class="muted">ابحث عن هذه العلامة في المصحف المطبوع.</p>'}
+        </div>`).join('')
+        : exs0.length ? `<div class="rule-ex"><h3>أمثلة من القرآن (${exs0.length})</h3>${rare(exs0)}${exItems(exs0)}</div>` : '';
       return `<details ${i === 0 ? 'open' : ''}>
         <summary>${title}</summary>
         <p class="example rule-example">${example}</p><p>${guide}</p>
@@ -1915,7 +1920,7 @@ main.addEventListener('click', async (event) => {
     const { active } = registration.active ? registration : await navigator.serviceWorker.ready;
     if (!active) throw new Error('Service worker unavailable');
     const files = [
-      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'letter-mistakes.js', 'tajweed-basics.js', 'ahkam-details.js', 'tajweed-more.js', 'rule-examples.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
+      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'letter-mistakes.js', 'tajweed-basics.js', 'ahkam-details.js', 'tajweed-more.js', 'rule-examples.js', 'rule-subtypes.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
       'hero.webp', 'amiri.woff2', 'tajawal.woff2', 'tajawal-bold.woff2',
       'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
       ...Object.values(letterAudio), ...Object.values(verseAudio),
