@@ -663,3 +663,15 @@ html[data-theme="dark"] .hard-status.retry{color:#fca5a5}
 .basics-list dt { font-weight: 700; margin-top: 14px; color: var(--accent); }
 .basics-list dd { margin: 4px 0 0; line-height: 1.9; }
 .basics-bullets { padding-inline-start: 22px; line-height: 2; }
+
+.rule-ex{margin:.8rem 0;padding:.7rem;border:1px solid #e3d9f5;border-radius:12px;background:#faf7ff}
+.rule-ex h3{margin:.1rem 0 .4rem;font-size:1.05rem}
+.rule-ex-list{margin:0;padding:0 1.4rem 0 0;display:grid;gap:.7rem}
+.rule-ex-list li{display:grid;gap:.15rem;padding-bottom:.6rem;border-bottom:1px dashed #d9cdef}
+.rule-ex-list li:last-child{border-bottom:0}
+.rule-ex-text{font-size:clamp(1.5rem,4.4vw,2.2rem);line-height:1.8}
+.rule-ex-ref{font-size:.85rem;color:#6b5b8a}
+.rule-ex-note{font-size:1rem}
+html[data-theme="dark"] .rule-ex{background:#241c36;border-color:#3b2f57}
+html[data-theme="dark"] .rule-ex-list li{border-color:#3b2f57}
+html[data-theme="dark"] .rule-ex-ref{color:#b9a9d8}
