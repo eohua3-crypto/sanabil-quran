@@ -1213,6 +1213,8 @@ function setBtnPlaying(btn, on) {
 const isTwoWordItem = (item) => Boolean(item.w2 || item.a2 || normUthmani(item.word).includes(' '));
 
 
+// Voice comparison against the reciter is switched off: it rejected correct readings from real voices.
+const USE_VOICE_COMPARE = false;
 // Reference clips for the voice comparison: the recited word(s), decoded once and kept in memory.
 const referenceCache = new Map();
 async function fetchAudioBytes(url) {
@@ -1657,7 +1659,7 @@ function hardWords(selection) {
         if (window.__activeStop) { try { window.__activeStop(); } catch {} window.__activeStop = null; }
         stopActiveHardWord();
         stopSample();
-        if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+        if (USE_VOICE_COMPARE && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
           statusEl.className = 'hard-status';
           statusEl.textContent = currentLang === 'en' ? 'Preparing the reciter audio...' : 'جارٍ تجهيز صوت القارئ للمقارنة...';
           const ref = await hardWordReference(item);
