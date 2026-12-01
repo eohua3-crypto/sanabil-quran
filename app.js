@@ -1122,6 +1122,31 @@ function targetWords(text) {
   return String(text || '').split(/\s+/).map(letterKey).filter(Boolean);
 }
 
+
+// Strict pronunciation matcher. Speech recognition returns letters, not vowel marks, so the check is made on the
+// consonant skeleton of the word: a wrong, missing, extra or swapped letter is a mistake; only spelling variants of
+// the same word (alif, hamza, ya, dagger alif) are tolerated. No "contains" or "looks similar" shortcuts.
+function pronunciationMatches(heardText, targetTexts, { strict = false } = {}) {
+  const tokens = targetWords(heardText);
+  if (!tokens.length) return false;
+  const targets = targetTexts.map(t => ({ words: targetWords(t).length || 1, key: targetWords(t).join('') })).filter(t => t.key);
+  const same = (a, b) => {
+    if (a === b) return true;
+    if (strict) return false;
+    const la = a.replace(weakLettersPattern, ''), lb = b.replace(weakLettersPattern, '');
+    return la.length >= 2 && la === lb;
+  };
+  return targets.some(tg => {
+    if (tokens.length > tg.words + 2) return false;
+    for (let n = 1; n <= Math.min(tg.words + 1, tokens.length); n++) {
+      for (let i = 0; i + n <= tokens.length; i++) {
+        if (same(tokens.slice(i, i + n).join(''), tg.key)) return true;
+      }
+    }
+    return false;
+  });
+}
+
 // Returns the verse words an item points to, or [] when the word cannot be identified with certainty.
 // It never falls back to a word by position alone: playing a neighbouring word is worse than playing nothing.
 // The item's own word index only breaks ties when the same word appears more than once in the verse.
@@ -1289,11 +1314,11 @@ async function playFullAyah(item, btn, statusEl) {
 // Speech listeners: native Android plugin (inside the APK) or the browser's Web Speech API.
 // Tap once to start listening, tap again to stop and get the transcripts.
 function webSpeechListener(SR) {
-  let rec = null, results = [], interim = '', err = '', ended = true, stopping = false, waiters = [];
+  let rec = null, results = [], alts = [], interim = '', err = '', ended = true, stopping = false, waiters = [];
   const collect = () => [...results, ...(interim ? [interim] : [])];
   return {
     start(onAutoEnd) {
-      results = []; interim = ''; err = ''; ended = false; stopping = false;
+      results = []; alts = []; interim = ''; err = ''; ended = false; stopping = false;
       rec = new SR();
       rec.lang = 'ar-SA';
       rec.continuous = true;
@@ -1303,7 +1328,7 @@ function webSpeechListener(SR) {
         interim = '';
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) results.push(...[...r].map(a => a.transcript));
+          if (r.isFinal) { results.push(r[0]?.transcript || ''); alts.push(...[...r].slice(1).map(a => a.transcript)); }
           else interim = r[0]?.transcript || '';
         }
       };
@@ -1317,7 +1342,7 @@ function webSpeechListener(SR) {
     },
     stop() {
       return new Promise((resolve) => {
-        const done = () => resolve({ transcripts: collect(), error: err });
+        const done = () => resolve({ transcripts: collect().filter(Boolean), alts, error: err });
         if (ended) { done(); return; }
         stopping = true;
         waiters.push(done);
@@ -1343,7 +1368,7 @@ function nativeSpeechListener(P) {
     async stop() {
       try { await P.stop(); } catch {}
       try { await handle?.remove(); } catch {}
-      return { transcripts: matches, error: err };
+      return { transcripts: matches.slice(0, 1), alts: matches.slice(1), error: err };
     },
     abort() { try { P.stop(); } catch {} try { handle?.remove(); } catch {} },
   };
@@ -1500,8 +1525,8 @@ function hardWords(selection) {
         speakBtn.classList.toggle('mic-listening', on);
         speakBtn.innerHTML = on ? (currentLang === 'en' ? '⏹ Done — check' : '⏹ انتهيت — تحقق') : speakLabel;
       };
-      const evaluate = ({ transcripts, error }) => {
-        const heard = (transcripts || []).map(normUthmani).filter(Boolean);
+      const evaluate = ({ transcripts, alts, error }) => {
+        const heard = (transcripts || []).map(t => String(t || '').trim()).filter(Boolean);
         if (!heard.length) {
           statusEl.className = 'hard-status retry';
           statusEl.textContent = ['not-allowed', 'service-not-allowed'].includes(error)
@@ -1509,8 +1534,10 @@ function hardWords(selection) {
             : (currentLang === 'en' ? 'I heard nothing. Tap, speak clearly, then tap again.' : 'لم أسمع صوتاً. اضغط وانطق بوضوح ثم اضغط مرة أخرى.');
           return;
         }
-        const targets = [normUthmani(item.word), ...(item.match || []).map(normUthmani)].filter(Boolean);
-        const hit = heard.some(tr => targets.some(tg => wordSimilarity(tr, tg) >= 65 || tr.includes(tg) || (tg.includes(tr) && tr.length >= 2)));
+        const targets = [item.word, ...(item.match || [])].filter(Boolean);
+        // The best transcript is judged by letters; weaker alternatives only count when they spell the word exactly.
+        const hit = heard.some(tr => pronunciationMatches(tr, targets))
+          || (alts || []).some(tr => pronunciationMatches(tr, targets, { strict: true }));
         if (hit) {
           statusEl.className = 'hard-status good';
           statusEl.textContent = currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! قراءتك صحيحة.';
@@ -1518,8 +1545,8 @@ function hardWords(selection) {
         } else {
           statusEl.className = 'hard-status retry';
           statusEl.textContent = currentLang === 'en'
-            ? `Heard "${heard[0]}" — Incorrect, repeat after listening`
-            : `سمعتُ «${heard[0]}» — قراءتك خطأ، استمع وأعد المحاولة`;
+            ? `Heard "${normUthmani(heard[0])}" — Incorrect, repeat after listening`
+            : `سمعتُ «${normUthmani(heard[0])}» — قراءتك خطأ، استمع وأعد المحاولة`;
           playHardWord(item, playBtn, null);
         }
       };
