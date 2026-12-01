@@ -4,6 +4,7 @@ import { hardWordCategories } from './hard-words.js';
 import { mistakeGroups, mistakesSource } from './letter-mistakes.js';
 import { basicsSections, basicsSource } from './tajweed-basics.js';
 import { ahkamSections, ahkamSource } from './ahkam-details.js';
+import { morePages, moreSource } from './tajweed-more.js';
 import { letters, lessons, questions, references, surahs, vowels } from './content.js';
 import { decodeTo16k, concatWithGap, distance as voiceDistance, verdict as voiceVerdict } from './voice-compare.js';
 import { letterKeys, letterTraits, places, articulationFamilies, traitPairs, traits, rules, ruleSections, rulePaths, moreSurahs, extraQuestions } from './curriculum.js';
@@ -44,7 +45,7 @@ const number = (value) => new Intl.NumberFormat('ar-IQ-u-nu-arab').format(value)
 const $ = (selector, root = document) => root.querySelector(selector);
 const main = $('#content');
 const titles = Object.fromEntries(lessons.map(({ id, title }) => [id, title]));
-Object.assign(titles, { home: 'الرئيسية', quiz: 'الاختبارات', sources: 'المراجع', guide: 'المنهج والدروس', lesson: 'درس من المختصر المفيد', levels: 'مسارات التعلّم', drill: 'التدريب الصوتي', classroom: 'وضع الصف', hard: 'كلمات صعبة النطق', mistakes: 'أخطاء النطق الشائعة', basics: 'علم التجويد وحكمه', ahkam: 'تفصيل الأحكام' });
+Object.assign(titles, { home: 'الرئيسية', quiz: 'الاختبارات', sources: 'المراجع', guide: 'المنهج والدروس', lesson: 'درس من المختصر المفيد', levels: 'مسارات التعلّم', drill: 'التدريب الصوتي', classroom: 'وضع الصف', hard: 'كلمات صعبة النطق', mistakes: 'أخطاء النطق الشائعة', basics: 'علم التجويد وحكمه', ahkam: 'تفصيل الأحكام', quranintro: morePages.quranintro.title, basmalaways: morePages.basmalaways.title, hurufbook: morePages.hurufbook.title, sifatbook: morePages.sifatbook.title });
 const progressKey = 'sanabil-quran-progress-v1';
 const completed = new Set();
 try {
@@ -250,6 +251,10 @@ function home() {
             <div class="path-links">${links.map(id => `<a href="#${id}"><span>${id === 'guide' ? t('pBook') : titles[id]}</span>${completed.has(id) ? icon('check') : ''}</a>`).join('')}</div>
           </section>`).join('')}
       </div>
+    </section>
+    <section class="quiz-strip" aria-labelledby="more-strip-title">
+      <div><h3 id="more-strip-title">المزيد من «التجويد المصوّر»</h3><p>القرآن وسرعات التلاوة، والتعوذ والبسملة، والحروف وأعضاء النطق، والتفخيم والقلقلة.</p></div>
+      <nav class="chips" style="display:flex;flex-wrap:wrap;gap:.4rem">${Object.keys(morePages).map(k => `<a class="chip topic-link" href="#${k}">${morePages[k].title}</a>`).join('')}</nav>
     </section>
     <section class="quiz-strip" aria-labelledby="ahkam-strip-title">
       <div><h3 id="ahkam-strip-title">تفصيل الأحكام</h3><p>النون والميم والإدغام واللام وأزمنة الغنّة وعلامات الضبط.</p></div>
@@ -1464,6 +1469,20 @@ function ahkamLesson() {
     `<p class="muted">المصدر: ${ahkamSource}.</p>`;
 }
 
+function morePageLesson(key) {
+  const page = morePages[key];
+  main.innerHTML = heading(page.title, page.desc) +
+    page.sections.map(sec => `
+    <section class="panel">
+      <h2>${sec.title}</h2>
+      ${sec.intro ? `<p>${sec.intro}</p>` : ''}
+      ${sec.points ? `<dl class="basics-list">${sec.points.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
+      ${sec.list ? `<ul class="basics-bullets">${sec.list.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
+      ${sec.after ? `<p>${sec.after}</p>` : ''}
+    </section>`).join('') +
+    `<p class="muted">المصدر: ${moreSource}.</p>`;
+}
+
 function mistakesLesson() {
   main.innerHTML = heading('أخطاء النطق الشائعة', 'لكل حرف أخطاؤه التي يقع فيها المتعلمون، مع كلمات قرآنية للتدرّب. اقرأ الخطأ، ثم انطق الكلمة وتجنّبه.') +
     mistakeGroups.map(group => `
@@ -1770,7 +1789,7 @@ function hardWords(selection) {
 }
 
 const courseViews = createCourseViews({ main, heading, icon, number, sample, audioOptions, stopSample, updateProgress });
-const renderers = { ...courseViews, letters: letterLesson, vowels: vowelLesson, traits: traitsLesson, tajweed: tajweedLesson, surahs: surahLesson, quiz, sources, guide, lesson: bookLesson, hard: hardWords, mistakes: mistakesLesson, basics: basicsLesson, ahkam: ahkamLesson };
+const renderers = { ...courseViews, letters: letterLesson, vowels: vowelLesson, traits: traitsLesson, tajweed: tajweedLesson, surahs: surahLesson, quiz, sources, guide, lesson: bookLesson, hard: hardWords, mistakes: mistakesLesson, basics: basicsLesson, ahkam: ahkamLesson, ...Object.fromEntries(Object.keys(morePages).map(key => [key, () => morePageLesson(key)])) };
 
 let currentHash = (typeof location !== 'undefined' && location.hash) ? location.hash.slice(1) : '';
 function navigateTo(hashString, focus = true) {
@@ -1885,7 +1904,7 @@ main.addEventListener('click', async (event) => {
     const { active } = registration.active ? registration : await navigator.serviceWorker.ready;
     if (!active) throw new Error('Service worker unavailable');
     const files = [
-      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'letter-mistakes.js', 'tajweed-basics.js', 'ahkam-details.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
+      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'letter-mistakes.js', 'tajweed-basics.js', 'ahkam-details.js', 'tajweed-more.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
       'hero.webp', 'amiri.woff2', 'tajawal.woff2', 'tajawal-bold.woff2',
       'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
       ...Object.values(letterAudio), ...Object.values(verseAudio),
