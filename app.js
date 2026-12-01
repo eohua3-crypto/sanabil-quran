@@ -500,7 +500,7 @@ function indexedChoices(indices, rows, label, extraClass = '') {
 function letterLesson(selection) {
   main.innerHTML = heading(titles.letters, 'اختر حرفًا ثم استمع إلى نطقه في كلمات من القرآن بحسب موضعه وتشكيله.') + `
     ${chapterJumps([
-      ['letter-training', 'استمع إلى الحروف', 'sound'], ['places-map', 'خريطة المخارج', 'grid'], ['letter-families', 'ألقاب الحروف', 'book'],
+      ['letter-training', 'استمع إلى الحروف', 'sound'], ['places-map', 'خريطة المخارج', 'grid'],
     ], 'أجزاء درس المخارج')}
     <section class="panel curriculum-anchor" id="letter-training" tabindex="-1">
       <h2>تدريب الحروف</h2>
@@ -514,12 +514,6 @@ function letterLesson(selection) {
       <h2>المخارج الخمسة ومواضعها السبعة عشر</h2>
       <p>المخرج هو موضع خروج الحرف. جرّب نطق حرف ساكن بعد همزة متحرّكة، مثل «أَبْ»، ولاحظ أين ينتهي صوته.</p>
       ${groupedPlaces()}
-    </section>
-    <section class="panel curriculum-anchor" id="letter-families" tabindex="-1">
-      <h2>ألقاب الحروف</h2><p>تُسمّى كل مجموعة بحسب موضع خروج حروفها. اختر حرفًا من المجموعة واسمعه في كلمة.</p>
-      <div class="articulation-families">${articulationFamilies.map(([name, glyphs, guide, mark]) => `
-        <article><h3>${name}</h3><p>${guide}</p><div class="word-position-options">${letterLinks(glyphs, mark)}</div></article>`).join('')}</div>
-      <p><a class="text-link" href="#lesson:mouth">شرح إضافي للمخارج من المختصر المفيد</a></p>
     </section>
     ${taisirCitation('٦–١٠')}`;
   const requestedMadd = selection?.endsWith('-madd');
@@ -898,7 +892,7 @@ function sources() {
     <section class="panel">
       <h2>مراجع الدروس</h2>
       ${taisirCitation('٥–٤٥')}
-      <p class="muted">مرجع ترتيب دروس مخارج الحروف وألقابها، وصفات الحروف، وأحكام التلاوة.</p>
+      <p class="muted">مرجع ترتيب دروس مخارج الحروف، وصفات الحروف، وأحكام التلاوة.</p>
       ${bookCitation()}
       <p><a class="text-link" href="#guide">استعرض الدروس المستخرجة من الكتاب</a></p>
       <ul class="source-list">
