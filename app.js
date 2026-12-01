@@ -267,7 +267,7 @@ function home() {
     </section>
     <section class="quiz-strip" aria-labelledby="hard-strip-title">
       ${tile({ icon: 'mic', color: 'pink' })}
-      <div><h3 id="hard-strip-title">${currentLang === 'en' ? 'Tricky Quranic Words (7 Categories)' : 'كلمات صعبة النطق (٧ أبواب)'}</h3><p>${currentLang === 'en' ? 'Listen to single-word pronunciation and test your voice.' : 'اسمع نطق الكلمة المفردة فقط وتدرّب على لفظها بصوتك.'}</p></div>
+      <div><h3 id="hard-strip-title">${currentLang === 'en' ? 'Tricky Quranic Words (8 Categories)' : 'كلمات صعبة النطق (٨ أبواب)'}</h3><p>${currentLang === 'en' ? 'Listen to single-word pronunciation and test your voice.' : 'اسمع نطق الكلمة المفردة فقط وتدرّب على لفظها بصوتك.'}</p></div>
       <a class="btn primary" href="#hard">${currentLang === 'en' ? 'Explore Words' : 'استعرض المواضع'}</a>
     </section>
     <section class="quiz-strip" aria-labelledby="quiz-strip-title">
@@ -1486,10 +1486,10 @@ function hardWords(selection) {
   const allItems = hardWordCategories.flatMap(c => c.subsections.flatMap(sub => sub.items.map(it => ({ ...it, catTitle: c.title, subTitle: sub.title }))));
 
   main.innerHTML = heading(
-    currentLang === 'en' ? 'Tricky Quranic Words (7 Categories)' : 'مواضع وكلمات صعبة النطق (٧ أبواب)',
+    currentLang === 'en' ? 'Tricky Quranic Words (8 Categories)' : 'مواضع وكلمات صعبة النطق (٨ أبواب)',
     currentLang === 'en'
       ? 'Organized into 7 categories with subsections. Listen to the single word only, then pronounce it to check your accuracy.'
-      : 'مقسّمة إلى ٧ أبواب رئيسية وأقسام فرعية. استمع لنطق الكلمة المفردة فقط، ثم انطقها للتحقق من صحّة لفظك.'
+      : 'مقسّمة إلى ٨ أبواب رئيسية وأقسام فرعية. استمع لنطق الكلمة المفردة فقط، ثم انطقها للتحقق من صحّة لفظك.'
   ) + `
     <div class="hard-search-row">
       <div class="book-search">
