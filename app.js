@@ -662,7 +662,7 @@ function tajweedLesson(selection) {
             <span class="example rule-ex-text">${phrase}</span>
             <span class="rule-ex-ref">سورة ${surahName} · الآية ${r.split(':')[1]}</span>
             <span class="rule-ex-note">${note}</span>
-            ${ayahSample(r, 'اسمع')}
+            ${sample(verseAudio[r] || `https://everyayah.com/data/Karim_Mansoori_40kbps/${r.split(':').map(n => n.padStart(3, '0')).join('')}.mp3`, 'اسمع الآية')}
           </li>`).join('')}</ol></div>` : '';
       return `<details ${i === 0 ? 'open' : ''}>
         <summary>${title}</summary>
