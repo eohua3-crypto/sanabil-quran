@@ -1531,16 +1531,16 @@ function hardWords(selection) {
         const targets = [item.word, ...(item.match || [])].filter(Boolean);
         // The best transcript is judged by letters; weaker alternatives only count when they spell the word exactly.
         const hit = heard.some(tr => pronunciationMatches(tr, targets))
-          || (alts || []).some(tr => pronunciationMatches(tr, targets, { strict: true }));
+          || (alts || []).some(tr => pronunciationMatches(tr, targets));
         if (hit) {
           statusEl.className = 'hard-status good';
-          statusEl.textContent = currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! قراءتك صحيحة.';
+          statusEl.textContent = (currentLang === 'en' ? 'Well done! Correct pronunciation.' : 'أحسنت! قراءتك صحيحة.') + ` (${normUthmani(heard[0])})`;
           celebrate();
         } else {
           statusEl.className = 'hard-status retry';
           statusEl.textContent = currentLang === 'en'
             ? `Heard "${normUthmani(heard[0])}" — Incorrect, repeat after listening`
-            : `سمعتُ «${normUthmani(heard[0])}» — قراءتك خطأ، استمع وأعد المحاولة`;
+            : `سمعتُ «${normUthmani(heard[0])}» والمطلوب «${normUthmani(item.word)}» — قراءتك خطأ، استمع وأعد المحاولة`;
           playHardWord(item, playBtn, null);
         }
       };
