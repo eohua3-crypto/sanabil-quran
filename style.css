@@ -659,3 +659,7 @@ html[data-theme="dark"] .hard-status.retry{color:#fca5a5}
 .mistake-letter ol { margin: 6px 0 12px; padding-inline-start: 22px; line-height: 2; }
 .mistake-letter li { margin: 6px 0; }
 .mistake-ex { display: block; font-size: 1.35rem; color: var(--accent); line-height: 1.9; }
+
+.basics-list dt { font-weight: 700; margin-top: 14px; color: var(--accent); }
+.basics-list dd { margin: 4px 0 0; line-height: 1.9; }
+.basics-bullets { padding-inline-start: 22px; line-height: 2; }
