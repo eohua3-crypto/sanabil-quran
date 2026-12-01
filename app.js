@@ -2,6 +2,7 @@ import { createCourseViews, practiceProgress, resolveDrill } from './course-view
 import { quranWords } from './quran-words.js';
 import { hardWordCategories } from './hard-words.js';
 import { letters, lessons, questions, references, surahs, vowels } from './content.js';
+import { decodeTo16k, concatWithGap, distance as voiceDistance, verdict as voiceVerdict } from './voice-compare.js';
 import { letterKeys, letterTraits, places, articulationFamilies, traitPairs, traits, rules, ruleSections, rulePaths, moreSurahs, extraQuestions } from './curriculum.js';
 import { letterAudio, verseAudio, chapterAudio } from './audio-index.js';
 import { bookName, bookAuthor, bookPublisher, bookSections, bookLessons } from './book.js';
@@ -1211,6 +1212,45 @@ function setBtnPlaying(btn, on) {
 
 const isTwoWordItem = (item) => Boolean(item.w2 || item.a2 || normUthmani(item.word).includes(' '));
 
+
+// Reference clips for the voice comparison: the recited word(s), decoded once and kept in memory.
+const referenceCache = new Map();
+async function fetchAudioBytes(url) {
+  try { const r = await fetch(url); if (r.ok) return await r.arrayBuffer(); } catch {}
+  const r2 = await fetch('/api/ref?u=' + encodeURIComponent(url));
+  if (!r2.ok) throw new Error('reference unavailable');
+  return r2.arrayBuffer();
+}
+async function hardWordReference(item) {
+  const cacheKey = [item.s, item.a, item.w, item.word].join('|');
+  if (referenceCache.has(cacheKey)) return referenceCache.get(cacheKey);
+  try {
+    const pad3 = n => String(n).padStart(3, '0');
+    const urls = [];
+    const parts = normUthmani(item.word).split(' ').filter(Boolean);
+    if (isTwoWordItem(item) && parts.length >= 2) {
+      const s2 = item.s2 || item.s, a2 = item.a2 || item.a;
+      const l1 = await getVerseWords(item.s, item.a);
+      const l2 = (s2 === item.s && a2 === item.a) ? l1 : await getVerseWords(s2, a2);
+      for (let i = 0; i < parts.length; i++) {
+        const second = i > 0;
+        const m = findMatchingWordPositions(second ? l2 : l1, { word: parts[i], w: second ? (item.w2 || (item.w + i)) : item.w });
+        if (!m.length) return null;
+        urls.push(`${wordAudioBase}${pad3(second ? s2 : item.s)}_${pad3(second ? a2 : item.a)}_${pad3(m[0].realIndex)}.mp3`);
+      }
+    } else {
+      const matched = findMatchingWordPositions(await getVerseWords(item.s, item.a), item);
+      if (!matched.length) return null;
+      matched.forEach(w => urls.push(`${wordAudioBase}${pad3(item.s)}_${pad3(item.a)}_${pad3(w.realIndex)}.mp3`));
+    }
+    const clips = [];
+    for (const u of urls) clips.push(await decodeTo16k(await fetchAudioBytes(u)));
+    const ref = concatWithGap(clips);
+    referenceCache.set(cacheKey, ref);
+    return ref;
+  } catch { return null; }
+}
+
 async function playHardWord(item, btn, statusEl) {
   stopSample();
   stopActiveHardWord();
@@ -1550,7 +1590,62 @@ function hardWords(selection) {
         try { listener?.abort(); } catch {}
       };
 
+      // Voice comparison mode: record the learner, then compare with the reference recitation of the word.
+      let acoustic = null;
+      const abortAcoustic = () => {
+        if (!acoustic) return;
+        const a = acoustic; acoustic = null;
+        setListening(false);
+        try { a.rec.ondataavailable = null; a.rec.onstop = null; if (a.rec.state !== 'inactive') a.rec.stop(); } catch {}
+        a.stream.getTracks().forEach(tr => tr.stop());
+      };
+      const startAcoustic = async (ref) => {
+        await ensureMicPermission();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const rec = new MediaRecorder(stream);
+        const chunks = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.start();
+        acoustic = { rec, stream, chunks, ref };
+        setListening(true);
+        window.__activeStop = abortAcoustic;
+        statusEl.className = 'hard-status';
+        statusEl.textContent = currentLang === 'en' ? 'Recording... say the word, then tap again to check' : 'أسجّل صوتك... انطق الكلمة ثم اضغط مرة أخرى للتحقق';
+      };
+      const finishAcoustic = async () => {
+        const a = acoustic; acoustic = null;
+        setListening(false);
+        window.__activeStop = null;
+        statusEl.className = 'hard-status';
+        statusEl.textContent = currentLang === 'en' ? 'Checking...' : 'جارٍ التحقق...';
+        const blob = await new Promise(resolve => {
+          a.rec.onstop = () => resolve(new Blob(a.chunks, { type: a.rec.mimeType || 'audio/webm' }));
+          try { a.rec.stop(); } catch { resolve(new Blob(a.chunks)); }
+        });
+        a.stream.getTracks().forEach(tr => tr.stop());
+        try {
+          const user = await decodeTo16k(await blob.arrayBuffer());
+          const v = voiceVerdict(voiceDistance(user, a.ref));
+          if (v.reason === 'silence') {
+            statusEl.className = 'hard-status retry';
+            statusEl.textContent = currentLang === 'en' ? 'I heard nothing. Tap, speak clearly, then tap again.' : 'لم أسمع صوتاً. اضغط وانطق بوضوح ثم اضغط مرة أخرى.';
+          } else if (v.ok) {
+            statusEl.className = 'hard-status good';
+            statusEl.textContent = (currentLang === 'en' ? 'Well done! Matches the reciter.' : 'أحسنت! نطقك يطابق القارئ.') + ` (${v.score}٪)`;
+            celebrate();
+          } else {
+            statusEl.className = 'hard-status retry';
+            statusEl.textContent = (currentLang === 'en' ? 'Does not match the reciter, listen and try again' : 'نطقك لا يطابق القارئ، استمع وأعد المحاولة') + ` (${v.score}٪)`;
+            playHardWord(item, playBtn, null);
+          }
+        } catch {
+          statusEl.className = 'hard-status retry';
+          statusEl.textContent = currentLang === 'en' ? 'Could not analyse the recording. Try again.' : 'تعذّر تحليل التسجيل. أعد المحاولة.';
+        }
+      };
+
       speakBtn.addEventListener('click', async () => {
+        if (acoustic) { await finishAcoustic(); return; }
         if (listening) {
           setListening(false);
           statusEl.className = 'hard-status';
@@ -1562,6 +1657,19 @@ function hardWords(selection) {
         if (window.__activeStop) { try { window.__activeStop(); } catch {} window.__activeStop = null; }
         stopActiveHardWord();
         stopSample();
+        if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+          statusEl.className = 'hard-status';
+          statusEl.textContent = currentLang === 'en' ? 'Preparing the reciter audio...' : 'جارٍ تجهيز صوت القارئ للمقارنة...';
+          const ref = await hardWordReference(item);
+          if (ref) {
+            try { await startAcoustic(ref); return; }
+            catch {
+              statusEl.className = 'hard-status retry';
+              statusEl.textContent = currentLang === 'en' ? 'Please allow microphone access.' : 'يرجى السماح بالوصول إلى الميكروفون.';
+              return;
+            }
+          }
+        }
         listener = createSpeechListener();
         if (!listener) {
           startLocalRecorder();
@@ -1716,7 +1824,7 @@ main.addEventListener('click', async (event) => {
     const { active } = registration.active ? registration : await navigator.serviceWorker.ready;
     if (!active) throw new Error('Service worker unavailable');
     const files = [
-      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
+      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
       'hero.webp', 'amiri.woff2', 'tajawal.woff2', 'tajawal-bold.woff2',
       'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
       ...Object.values(letterAudio), ...Object.values(verseAudio),
