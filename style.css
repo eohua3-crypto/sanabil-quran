@@ -653,3 +653,9 @@ html[data-theme="dark"] .hard-status.retry{color:#fca5a5}
 .hard-search-row .book-search{margin:0;flex:1;min-width:220px}
 .reciter-picker{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--purple)}
 .reciter-picker select{min-height:46px;padding:6px 12px}
+
+.mistake-letter { border: 1px solid var(--soft-border); border-radius: 14px; padding: 4px 14px; margin: 10px 0; background: var(--surface); }
+.mistake-letter summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; padding: 10px 0; }
+.mistake-letter ol { margin: 6px 0 12px; padding-inline-start: 22px; line-height: 2; }
+.mistake-letter li { margin: 6px 0; }
+.mistake-ex { display: block; font-size: 1.35rem; color: var(--accent); line-height: 1.9; }

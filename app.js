@@ -1,6 +1,7 @@
 import { createCourseViews, practiceProgress, resolveDrill } from './course-view.js';
 import { quranWords } from './quran-words.js';
 import { hardWordCategories } from './hard-words.js';
+import { mistakeGroups, mistakesSource } from './letter-mistakes.js';
 import { letters, lessons, questions, references, surahs, vowels } from './content.js';
 import { decodeTo16k, concatWithGap, distance as voiceDistance, verdict as voiceVerdict } from './voice-compare.js';
 import { letterKeys, letterTraits, places, articulationFamilies, traitPairs, traits, rules, ruleSections, rulePaths, moreSurahs, extraQuestions } from './curriculum.js';
@@ -41,7 +42,7 @@ const number = (value) => new Intl.NumberFormat('ar-IQ-u-nu-arab').format(value)
 const $ = (selector, root = document) => root.querySelector(selector);
 const main = $('#content');
 const titles = Object.fromEntries(lessons.map(({ id, title }) => [id, title]));
-Object.assign(titles, { home: 'الرئيسية', quiz: 'الاختبارات', sources: 'المراجع', guide: 'المنهج والدروس', lesson: 'درس من المختصر المفيد', levels: 'مسارات التعلّم', drill: 'التدريب الصوتي', classroom: 'وضع الصف', hard: 'كلمات صعبة النطق' });
+Object.assign(titles, { home: 'الرئيسية', quiz: 'الاختبارات', sources: 'المراجع', guide: 'المنهج والدروس', lesson: 'درس من المختصر المفيد', levels: 'مسارات التعلّم', drill: 'التدريب الصوتي', classroom: 'وضع الصف', hard: 'كلمات صعبة النطق', mistakes: 'أخطاء النطق الشائعة' });
 const progressKey = 'sanabil-quran-progress-v1';
 const completed = new Set();
 try {
@@ -247,6 +248,11 @@ function home() {
             <div class="path-links">${links.map(id => `<a href="#${id}"><span>${id === 'guide' ? t('pBook') : titles[id]}</span>${completed.has(id) ? icon('check') : ''}</a>`).join('')}</div>
           </section>`).join('')}
       </div>
+    </section>
+    <section class="quiz-strip" aria-labelledby="mistakes-strip-title">
+      ${tile({ icon: 'sound', color: 'lilac' })}
+      <div><h3 id="mistakes-strip-title">أخطاء النطق الشائعة</h3><p>لكل حرف أخطاؤه الشائعة، مع كلمات قرآنية للتدرّب وتجنّبها.</p></div>
+      <a class="btn primary" href="#mistakes">اقرأ الأخطاء</a>
     </section>
     <section class="quiz-strip" aria-labelledby="hard-strip-title">
       ${tile({ icon: 'mic', color: 'pink' })}
@@ -1421,6 +1427,20 @@ function createSpeechListener() {
   return SR ? webSpeechListener(SR) : null;
 }
 
+function mistakesLesson() {
+  main.innerHTML = heading('أخطاء النطق الشائعة', 'لكل حرف أخطاؤه التي يقع فيها المتعلمون، مع كلمات قرآنية للتدرّب. اقرأ الخطأ، ثم انطق الكلمة وتجنّبه.') +
+    mistakeGroups.map(group => `
+    <section class="panel">
+      <h2>${group.title}</h2>
+      ${group.letters.map(letter => `
+        <details class="mistake-letter">
+          <summary>${letter.name} <span class="muted">(${number(letter.items.length)})</span></summary>
+          <ol>${letter.items.map(([text, example]) => `<li>${text}${example ? `<span class="mistake-ex">${example}</span>` : ''}</li>`).join('')}</ol>
+        </details>`).join('')}
+    </section>`).join('') +
+    `<p class="muted">المصدر: ${mistakesSource}.</p>`;
+}
+
 function hardWords(selection) {
   const prevDisposeSpeech = dispose;
   dispose = () => { try { window.__activeStop?.(); } catch {} window.__activeStop = null; prevDisposeSpeech(); };
@@ -1713,7 +1733,7 @@ function hardWords(selection) {
 }
 
 const courseViews = createCourseViews({ main, heading, icon, number, sample, audioOptions, stopSample, updateProgress });
-const renderers = { ...courseViews, letters: letterLesson, vowels: vowelLesson, traits: traitsLesson, tajweed: tajweedLesson, surahs: surahLesson, quiz, sources, guide, lesson: bookLesson, hard: hardWords };
+const renderers = { ...courseViews, letters: letterLesson, vowels: vowelLesson, traits: traitsLesson, tajweed: tajweedLesson, surahs: surahLesson, quiz, sources, guide, lesson: bookLesson, hard: hardWords, mistakes: mistakesLesson };
 
 let currentHash = (typeof location !== 'undefined' && location.hash) ? location.hash.slice(1) : '';
 function navigateTo(hashString, focus = true) {
@@ -1828,7 +1848,7 @@ main.addEventListener('click', async (event) => {
     const { active } = registration.active ? registration : await navigator.serviceWorker.ready;
     if (!active) throw new Error('Service worker unavailable');
     const files = [
-      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
+      './', 'app.js', 'content.js', 'curriculum.js', 'audio-index.js', 'book.js', 'guide-articulation.svg', 'quran-words.js', 'hard-words.js', 'letter-mistakes.js', 'voice-compare.js', 'courses.js', 'course-view.js', 'course-clips.js', 'style.css',
       'hero.webp', 'amiri.woff2', 'tajawal.woff2', 'tajawal-bold.woff2',
       'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
       ...Object.values(letterAudio), ...Object.values(verseAudio),
