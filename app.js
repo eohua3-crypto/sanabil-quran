@@ -922,11 +922,11 @@ function quiz(selection) {
 }
 
 function sources() {
-  main.innerHTML = heading(titles.sources, 'مراجع إمامية لمحتوى الدروس وروابط تسجيلات التلاوة.') + `
+  main.innerHTML = heading(titles.sources, 'مراجع محتوى الدروس وروابط تسجيلات التلاوة.') + `
     <section class="panel">
       <h2>مراجع الدروس</h2>
-      ${taisirCitation('٥–٤٥')}
-      <p class="muted">مرجع ترتيب دروس مخارج الحروف، وصفات الحروف، وأحكام التلاوة.</p>
+      ${taisirCitation()}
+      <p class="muted">مرجع دروس مخارج الحروف، وصفات الحروف، وأحكام التلاوة.</p>
       ${bookCitation()}
       <p><a class="text-link" href="#guide">استعرض الدروس المستخرجة من الكتاب</a></p>
       <ul class="source-list">
@@ -952,9 +952,9 @@ function sources() {
     </section>`;
 }
 
-const taisirCitation = pages => `<div class="book-reference">
+const taisirCitation = () => `<div class="book-reference">
   <span class="reference-icon">${icon('book')}</span>
-  <div><strong>تيسير قواعد التلاوة</strong><p>مجاهد نجاة</p><p class="book-pages">الصفحات ${pages}</p></div>
+  <div><strong>التجويد المصوّر</strong><p>د. أيمن رشدي سويد</p></div>
 </div>`;
 
 const bookCitation = (pages = '') => `<div class="book-reference">
