@@ -72,7 +72,7 @@ try { currentLang = localStorage.getItem(langKey) === 'en' ? 'en' : 'ar'; } catc
 
 const i18n = {
   ar: {
-    skip: 'تخطَّ إلى المحتوى', brandTitle: 'سنابل القرآن', brandSub: 'تعلّم التلاوة للأطفال',
+    skip: 'تخطَّ إلى المحتوى', brandTitle: 'بيان التلاوة', brandSub: 'أحكام التلاوة ومخارج الحروف وتصحيح النطق',
     navHome: 'الرئيسية', navGuide: 'المنهج والدروس', navLearnLabel: 'التعلّم',
     navLevels: 'مسارات التعلّم', navLetters: 'مخارج الحروف', navTraits: 'صفات الحروف',
     navVowels: 'الحركات والضبط', navTajweed: 'أحكام التلاوة', navPracticeLabel: 'التطبيق',
@@ -1841,7 +1841,7 @@ function render(focus = false) {
   $('#location').textContent = titles[route];
   const activeTitle = route === 'lesson' ? bookLessons.find(lesson => lesson.id === selection)?.title ?? titles.guide
     : route === 'drill' ? resolveDrill(selection)?.title ?? titles.levels : titles[route];
-  document.title = `${activeTitle} | سنابل القرآن`;
+  document.title = `${activeTitle} | بيان التلاوة`;
   if (route === 'home') main.innerHTML = home();
   else {
     const disposeView = renderers[route](selection);
