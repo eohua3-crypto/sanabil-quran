@@ -94,7 +94,7 @@ const i18n = {
     pBasics: 'أساسيات النطق', pTajweed: 'التجويد', pApply: 'التلاوة والتطبيق', pBook: 'دروس المختصر المفيد',
   },
   en: {
-    skip: 'Skip to content', brandTitle: 'Sanabil Al-Quran', brandSub: 'Quran Recitation for Kids',
+    skip: 'Skip to content', brandTitle: 'Bayan Al-Tilawa', brandSub: 'Tajweed rules, letter articulation and pronunciation',
     navHome: 'Home', navGuide: 'Curriculum & Lessons', navLearnLabel: 'Learn',
     navLevels: 'Learning Paths', navLetters: 'Articulation Points', navTraits: 'Letter Traits',
     navVowels: 'Vowels & Marks', navTajweed: 'Tajweed Rules', navPracticeLabel: 'Practice',
